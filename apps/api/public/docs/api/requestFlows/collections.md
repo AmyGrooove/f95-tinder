@@ -10,7 +10,7 @@
 
 ## GET /collections/:id
 
-Открыть метаданные, блоки и статистику подборки. **Пример:** `GET /collections/507f1f77bcf86cd799439011`, без тела. **Ответ:** 200, id/version/author/type/title/description/media/blocks/createdAt/updatedAt/itemCount/ratingAverage/ratingsCount/favoritesCount. Автор — {id, avatar, displayName} или null. Item внутри групп загружаются отдельно.
+Запрос `GET /collections/507f1f77bcf86cd799439011` без тела возвращает 200 с `collectionId`, `version`, `author`, `type`, `title`, `description`, `posterUrl`, `media`, `blocks`, `createdAt`, `updatedAt`, `itemCount`, `ratingAverage`, `ratingsCount` и `favoritesCount`. Автор представлен объектом `{userId, avatarUrl, displayName}` или `null`. У обоих видов блоков есть `blockId`. Item внутри групп загружаются отдельно.
 
 ```mermaid
 flowchart TD
@@ -23,7 +23,7 @@ flowchart TD
     U --> D(["200 — метаданные, блоки и статистика"]):::response
 ```
 
-После чтения Collection сервис параллельно запрашивает публичные поля автора, число доступных Item и агрегаты UserCollection. Если запись автора отсутствует, author в ответе равен null. Отсутствующая и soft-deleted подборка дают одинаковый 404. Все операции выполняются без записи и общей транзакции.
+После чтения Collection сервис параллельно запрашивает публичные поля автора, число доступных Item и агрегаты UserCollection. Если запись автора отсутствует, author в ответе равен null. Сервис возвращает все записи галереи с разрешёнными URL в `media` и берёт оттуда URL первого постера для `posterUrl`. При отсутствии постера `posterUrl` равен `null`. Отсутствующая и soft-deleted подборка дают одинаковый 404. Все операции выполняются без записи и общей транзакции.
 
 **Технические подробности:** CollectionReadController.getById → CollectionService.getById/mapResponse → CollectionRepository.findNotDeletedById. [Контроллер](../../../../src/endpoints/collection/controllers/collectionReadController/core/collectionRead.controller.ts), [сервис](../../../../src/endpoints/collection/services/collectionService/core/collection.service.ts), [репозиторий](../../../../src/entities/collection/services/collectionRepository/core/collection.repository.ts), [response DTO](../../../../src/endpoints/collection/services/collectionService/dto/collection.response.ts).
 
@@ -50,11 +50,15 @@ flowchart TD
     H --> I{"Подборка скрыта?"}:::decision
     I -->|Да| M(["200 — пустая страница, isHidden: true"]):::response
     I -->|Нет| J
-    J --> K["Собрать блоки или плоский список, курсор и запрошенные метаданные"]:::action
+    J --> P{"Есть произведения на странице?"}:::decision
+    P -->|Да| Q[("Прочитать текущее среднее сайта")]:::data
+    Q --> R["Вычислить общий рейтинг произведений"]:::action
+    R --> K["Собрать блоки или плоский список, курсор и запрошенные метаданные"]:::action
+    P -->|Нет| K
     K --> L(["200 — страница состава, isHidden: false"]):::response
 ```
 
-Скрытие подборки проверяется у вошедшего зрителя при `isPersonalFilteringEnabled: true`. Если включён любой из двух флагов, сервер исключает произведения со статусами зрителя `completed`, `dropped` и `blocked`. Эти исключения, поиск, ограничение типов и диапазон ItemStats применяются до пагинации. Для карточек вошедшего зрителя возвращается краткий прогресс последней попытки. Группы сохраняют свои ID между порциями. При фильтрации пустая страница без видимых Item не содержит текста. Недействительная cookie даёт 401, отсутствующая подборка — 404, несоответствие курсора — 400. Маршрут выполняет только чтение.
+Скрытие подборки проверяется у вошедшего зрителя при `isPersonalFilteringEnabled: true`. Если включён любой из двух флагов, сервер исключает произведения со статусами зрителя `completed`, `dropped` и `blocked`. Эти исключения, поиск, ограничение типов и диапазон по обычному среднему ItemStats применяются до пагинации. После отбора страницы `ratingAverage` вычисляется по [формуле общего рейтинга](../readme.md#item-rating). Для карточек вошедшего зрителя возвращается краткий прогресс последней попытки. Группы сохраняют свои ID между порциями. При фильтрации пустая страница без видимых Item не содержит текста. Недействительная cookie даёт 401, отсутствующая подборка — 404, несоответствие курсора — 400. Маршрут выполняет только чтение.
 
 <a id="create"></a>
 

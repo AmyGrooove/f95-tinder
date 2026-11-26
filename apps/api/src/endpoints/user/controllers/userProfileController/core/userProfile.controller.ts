@@ -37,7 +37,7 @@ class UserProfileController {
         publicProfile: {
           summary: "Профиль со сводкой библиотеки",
           value: {
-            id: "507f1f77bcf86cd799439011",
+            userId: "507f1f77bcf86cd799439011",
             username: SWAGGER_DICTIONARY.examples.username,
             displayName: SWAGGER_DICTIONARY.examples.displayName,
             avatarUrl: null,

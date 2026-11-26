@@ -2,8 +2,6 @@ import { ApiExtraModels, ApiProperty, getSchemaPath } from "@nestjs/swagger"
 
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 import { LanguageTextResponseDto } from "@entities/shared/dto/response/languageText.response"
-import { MediaResponseDto } from "@entities/shared/dto/response/media.response"
-import { EMediaType } from "@entities/shared/schemas/EMediaType"
 import { EUserItemStatus } from "@entities/userItem/schemas/EUserItemStatus"
 import { REGEX } from "@shared/static/REGEX"
 
@@ -16,24 +14,27 @@ enum EProfileHistoryEvent {
   FAVORITE_CHANGED = "favoriteChanged",
 }
 
-class ProfileHistoryPosterDto extends MediaResponseDto {
-  @ApiProperty({ enum: [EMediaType.POSTER] })
-  override type: EMediaType.POSTER = EMediaType.POSTER
-}
-
 class ProfileHistoryItemDto {
   @ApiProperty({ type: LanguageTextResponseDto })
   title: LanguageTextResponseDto
 
-  @ApiProperty({ type: ProfileHistoryPosterDto, nullable: true })
-  poster: ProfileHistoryPosterDto | null
+  @ApiProperty({ type: String, nullable: true, description: event.posterUrl })
+  posterUrl: string | null
 }
 
 class ProfileHistoryEventDto {
-  @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
-  id: string
+  @ApiProperty({
+    type: String,
+    pattern: REGEX.MONGO_OBJECT_ID.source,
+    description: event.eventId,
+  })
+  eventId: string
 
-  @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
+  @ApiProperty({
+    type: String,
+    pattern: REGEX.MONGO_OBJECT_ID.source,
+    description: event.itemId,
+  })
   itemId: string
 
   @ApiProperty({ type: ProfileHistoryItemDto, nullable: true })

@@ -5,6 +5,7 @@ import { CacheService } from "@infrastructure/cache/services/cacheService"
 import { CursorService } from "@infrastructure/cache/services/cursorService"
 import { SearchService } from "@infrastructure/search/services/searchService"
 import { ESortDirection } from "@entities/shared/types/ESortDirection"
+import type { ETagGroup } from "@entities/tag/schemas/ETagGroup"
 import { isNil } from "@shared/functions/checks/isNil"
 import { isInt } from "@shared/functions/checks/isInt"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
@@ -24,14 +25,30 @@ class TagSearchService {
   ) {}
 
   async search(props: TagsBodyDto): Promise<TagsResponseDto> {
-    const { search = "", groups, limit = 50, cursor } = props
+    const { search = "", groups = [], limit = 50, cursor } = props
 
     const { maxTotalHits, ungrouped } = TAG_SEARCH_SETTINGS
-    const allOf = groups?.allOf?.map((value) => value ?? ungrouped).sort() ?? []
-    const anyOf = groups?.anyOf?.map((value) => value ?? ungrouped).sort() ?? []
-    const noneOf =
-      groups?.noneOf?.map((value) => value ?? ungrouped).sort() ?? []
-    const scope = [search, allOf, anyOf, noneOf, limit]
+    const toIndexGroup = (value: ETagGroup | null) => value ?? ungrouped
+    const allOf = [
+      ...new Set(
+        groups.flatMap((group) => (group.allOf ?? []).map(toIndexGroup)),
+      ),
+    ]
+    const clauses = groups.flatMap(({ anyOf = [], noneOf = [] }) => [
+      ...(anyOf.length === 0
+        ? []
+        : [`group IN ${JSON.stringify(anyOf.map(toIndexGroup).sort())}`]),
+      ...(noneOf.length === 0
+        ? []
+        : [`group NOT IN ${JSON.stringify(noneOf.map(toIndexGroup).sort())}`]),
+    ])
+    const filter = [
+      ...new Set([
+        ...allOf.map((value) => `group = ${JSON.stringify(value)}`),
+        ...clauses,
+      ]),
+    ].sort()
+    const scope = [search, filter, limit]
     const offset = isUndefined(cursor)
       ? 0
       : this.cursorService.read({
@@ -49,14 +66,6 @@ class TagSearchService {
       return { items: [], nextCursor: null }
     }
 
-    const filter = [
-      ...allOf.map((value) => `group = ${JSON.stringify(value)}`),
-      ...(anyOf.length === 0 ? [] : [`group IN ${JSON.stringify(anyOf)}`]),
-      ...(noneOf.length === 0
-        ? []
-        : [`group NOT IN ${JSON.stringify(noneOf)}`]),
-    ]
-
     const hits = await this.searchIndex({
       search,
       filter,
@@ -67,7 +76,7 @@ class TagSearchService {
       const { id, key, group, name } = props
 
       return {
-        id,
+        tagId: id,
         key,
         group: group === ungrouped ? null : group,
         name: { ru: name.ru, en: name.en },

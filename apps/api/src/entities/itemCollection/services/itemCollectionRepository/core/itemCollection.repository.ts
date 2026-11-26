@@ -338,6 +338,7 @@ class ItemCollectionRepository {
         note: 1,
         item: 1,
         ratingAverage: 1,
+        ratingsCount: { $ifNull: [{ $first: "$metrics.ratingsCount" }, 0] },
         viewerItem: 1,
       })
       .build()

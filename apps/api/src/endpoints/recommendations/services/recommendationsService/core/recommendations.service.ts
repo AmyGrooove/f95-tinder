@@ -13,6 +13,7 @@ import type {
 import { EItemType } from "@entities/item/schemas/EItemType"
 import { ItemRepository } from "@entities/item/services/itemRepository"
 import type { IReadEligibleRecommendationItemsProps } from "@entities/item/services/itemRepository"
+import { calculateItemRatingScore } from "@entities/itemStats/functions/calculateItemRatingScore"
 import { RecommendationModelRepository } from "@entities/recommendationModel/services/recommendationModelRepository"
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
 import { CacheService } from "@infrastructure/cache/services/cacheService"
@@ -131,7 +132,26 @@ class RecommendationsService {
   ) {
     return this.readSnapshotPage(accessToken, props, {
       namespace: FALLBACK_PAGE_SETTINGS.feedNamespace,
-      readCards: (query) => this.itemRepository.readRecommendationCards(query),
+      readCards: async (query, context) => {
+        const cards = await this.itemRepository.readRecommendationCards(query)
+
+        if (cards.length === 0) {
+          return []
+        }
+
+        const { siteRatingAverage } =
+          context ??
+          (await this.candidatesService.prepareContextForViewer(query))
+
+        return cards.map(({ ratingAverage, ratingsCount, ...card }) => ({
+          ...card,
+          ratingAverage: calculateItemRatingScore({
+            ratingAverage,
+            ratingsCount,
+            siteRatingAverage,
+          }),
+        }))
+      },
       readSources,
     })
   }
@@ -143,6 +163,7 @@ class RecommendationsService {
       namespace: string
       readCards: (
         props: IReadEligibleRecommendationItemsProps,
+        context: IRecommendationCandidateContext | undefined,
       ) => Promise<TCard[]>
       readSources?: TReadRecommendationFeedSources
     },
@@ -152,7 +173,6 @@ class RecommendationsService {
       cursor,
       filter,
       limit = FALLBACK_PAGE_SETTINGS.defaultPageSize,
-      excludeItemIds,
     } = props
     const { invalidCursor, invalidLimit } = DICTIONARY.recommendation
 
@@ -190,17 +210,16 @@ class RecommendationsService {
       .digest("base64url")
     const { ttl } = FALLBACK_PAGE_SETTINGS
     const cacheKey = `${namespace}:${viewer.userId.toHexString()}:${scopeHash}:${listId}`
-    const snapshot: IFallbackSnapshot | null = isFirstPage
-      ? {
-          itemIds: (
-            await this.buildItemIds(
-              await this.candidatesService.prepareContextForViewer(viewer),
-              filter,
-              { readSources, excludeItemIds },
-            )
-          ).map((id) => id.toHexString()),
+    const context = isFirstPage
+      ? await this.candidatesService.prepareContextForViewer(viewer)
+      : undefined
+    const snapshot: IFallbackSnapshot | null = isUndefined(context)
+      ? await this.cacheService.get<IFallbackSnapshot>(cacheKey)
+      : {
+          itemIds: (await this.buildItemIds(context, filter, readSources)).map(
+            (id) => id.toHexString(),
+          ),
         }
-      : await this.cacheService.get<IFallbackSnapshot>(cacheKey)
 
     if (isNil(snapshot)) {
       throw new RecommendationCursorExpiredError()
@@ -212,14 +231,16 @@ class RecommendationsService {
     }
 
     const nextOffset = offset + limit
-    const items = await readCards({
-      ...filter,
-      userId: viewer.userId,
-      country: viewer.country,
-      ids: itemIds
-        .slice(offset, nextOffset)
-        .map((id) => new Types.ObjectId(id)),
-    })
+    const items = await readCards(
+      {
+        ...filter,
+        ...viewer,
+        ids: itemIds
+          .slice(offset, nextOffset)
+          .map((id) => new Types.ObjectId(id)),
+      },
+      context,
+    )
 
     if (isFirstPage) {
       await this.cacheService.set(cacheKey, snapshot, ttl)
@@ -239,13 +260,8 @@ class RecommendationsService {
   private async buildItemIds(
     context: IRecommendationCandidateContext,
     filter?: IFindRecommendationsProps["filter"],
-    options: {
-      readSources?: TReadRecommendationFeedSources
-      excludeItemIds?: readonly Types.ObjectId[]
-    } = {},
+    readSources?: TReadRecommendationFeedSources,
   ) {
-    const { readSources, excludeItemIds = [] } = options
-
     const { types, ...candidateFilter } = filter ?? {}
     const selectedTypes = Object.values(EItemType).filter(
       (type) => types?.includes(type) ?? true,
@@ -261,7 +277,6 @@ class RecommendationsService {
         ),
       ),
     )
-    const excludedIds = new Set(excludeItemIds.map((id) => id.toHexString()))
     const items: Types.ObjectId[] = []
     const longestListLength = Math.max(0, ...lists.map((list) => list.length))
 
@@ -269,7 +284,7 @@ class RecommendationsService {
       for (const list of lists) {
         const itemId = list[index]
 
-        if (!isUndefined(itemId) && !excludedIds.has(itemId.toHexString())) {
+        if (!isUndefined(itemId)) {
           items.push(itemId)
         }
       }

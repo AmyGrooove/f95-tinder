@@ -1,19 +1,11 @@
 import { ApiPropertyOptional, PickType } from "@nestjs/swagger"
 import { Type } from "class-transformer"
-import {
-  IsBoolean,
-  IsObject,
-  ValidateIf,
-  ValidateNested,
-} from "class-validator"
+import { IsObject, ValidateIf, ValidateNested } from "class-validator"
 
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
-import { ValueFilterProperty } from "@entities/shared/decorators/ValueFilterProperty"
 import { QueryFieldsDto } from "@entities/shared/dto/query/queryFields.dto"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
-import type { ValueFilter } from "@entities/shared/types/ValueFilter"
 
-import { ESearchGroup } from "../types/ESearchGroup"
 import {
   SearchCollectionsBodyDto,
   SearchItemsBodyDto,
@@ -32,18 +24,6 @@ class SearchBodyDto extends PickType(QueryFieldsDto, [
     description: SWAGGER_DICTIONARY.search.limit,
   })
   declare limit?: QueryFieldsDto["limit"]
-
-  @ValueFilterProperty({ values: Object.values(ESearchGroup) })
-  entities?: ValueFilter<ESearchGroup>
-
-  @ApiPropertyOptional({
-    type: Boolean,
-    default: false,
-    description: SWAGGER_DICTIONARY.search.isPersonalFilteringEnabled,
-  })
-  @ValidateIf(isProvided)
-  @IsBoolean()
-  isPersonalFilteringEnabled?: boolean
 
   @ApiPropertyOptional({ type: SearchItemsBodyDto })
   @ValidateIf(isProvided)

@@ -161,8 +161,9 @@ class CollectionService {
       isNil(user)
         ? null
         : {
-            id: user._id.toHexString(),
-            avatar: resolveMediaUrl(user.avatar, this.storageService) ?? null,
+            userId: user._id.toHexString(),
+            avatarUrl:
+              resolveMediaUrl(user.avatar, this.storageService) ?? null,
             displayName: user.displayName,
           },
       { itemCount: total, ...statistics },
@@ -738,8 +739,10 @@ class CollectionService {
       "itemCount" | "ratingAverage" | "ratingsCount" | "favoritesCount"
     >,
   ): CollectionResponseDto {
+    const media = mapMediaSources(collection.media, this.storageService)
+
     return {
-      id: collection._id.toHexString(),
+      collectionId: collection._id.toHexString(),
       version: collection.version,
       author,
       type: collection.type,
@@ -751,7 +754,9 @@ class CollectionService {
         [ELanguage.RUSSIAN]: collection.description[ELanguage.RUSSIAN],
         [ELanguage.ENGLISH]: collection.description[ELanguage.ENGLISH],
       },
-      media: mapMediaSources(collection.media, this.storageService),
+      posterUrl:
+        media.find((entry) => entry.type === EMediaType.POSTER)?.src ?? null,
+      media,
       blocks: collection.blocks.map((block) => this.mapBlock(block)),
       createdAt: collection.createdAt.toISOString(),
       updatedAt: collection.updatedAt.toISOString(),
@@ -762,11 +767,11 @@ class CollectionService {
   private mapBlock(
     block: CollectionBlock,
   ): CollectionResponseDto["blocks"][number] {
-    const id = block.id.toHexString()
+    const blockId = block.id.toHexString()
 
     if (block.type === ECollectionBlockType.GROUP) {
       return {
-        id,
+        blockId,
         type: ECollectionBlockType.GROUP,
         title: isNil(block.title)
           ? null
@@ -784,7 +789,7 @@ class CollectionService {
     }
 
     return {
-      id,
+      blockId,
       type: ECollectionBlockType.TEXT,
       content: {
         [ELanguage.RUSSIAN]: block.content?.[ELanguage.RUSSIAN] ?? null,

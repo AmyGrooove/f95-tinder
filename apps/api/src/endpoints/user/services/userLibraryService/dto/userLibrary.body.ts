@@ -11,12 +11,13 @@ import {
   QueryFieldsDto,
 } from "@entities/shared/dto/query/queryFields.dto"
 import { createSortDto } from "@entities/shared/functions/createSortDto"
+import { ESort } from "@entities/shared/types/ESort"
 import { LIBRARY_SORTS } from "@entities/userItem/static/LIBRARY_SORTS"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
 
 class UserLibraryBodyDto extends IntersectionType(
   PickType(QueryFieldsDto, ["types", "statuses", "search", "limit", "cursor"]),
-  createSortDto(LIBRARY_SORTS),
+  createSortDto(LIBRARY_SORTS.filter((sort) => sort !== ESort.CREATED_AT)),
 ) {
   @ApiPropertyOptional({ default: 20 })
   declare limit?: QueryFieldsDto["limit"]

@@ -38,6 +38,13 @@ class TagController {
     required: true,
     examples: {
       firstPage: { summary: "Начало словаря тегов", value: { limit: 20 } },
+      byGroups: {
+        summary: "Теги жанров и поджанров с фильтром исключения",
+        value: {
+          groups: [{ anyOf: ["genre", "subgenre"] }, { noneOf: [null] }],
+          limit: 20,
+        },
+      },
     },
   })
   @ApiEndpoint({
@@ -50,6 +57,20 @@ class TagController {
       description: SWAGGER_DICTIONARY.tag.response,
       headers: SWAGGER_RESPONSE_HEADERS.jsonQuery,
       examples: {
+        matches: {
+          summary: "Порция словаря тегов",
+          value: {
+            items: [
+              {
+                tagId: "655f2ab09e1c427b40f604a2",
+                key: "releaseStatusAnnounced",
+                group: "releaseStatus",
+                name: { ru: "Анонсировано", en: "Announced" },
+              },
+            ],
+            nextCursor: null,
+          },
+        },
         noMatches: {
           summary: "Подходящих тегов нет",
           value: { items: [], nextCursor: null },

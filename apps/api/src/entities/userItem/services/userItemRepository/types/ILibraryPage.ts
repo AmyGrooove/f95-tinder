@@ -32,7 +32,11 @@ interface ILibraryEntry {
   rating: number | null
   isFavorite: boolean
   ratingAverage: number | null
+  ratingsCount: number
   movieDuration: number | null
+  episodeCount: number | null
+  mainStoryDuration: number | null
+  fullCompletionDuration: number | null
   progress: IBriefUserItemProgress | null
 }
 

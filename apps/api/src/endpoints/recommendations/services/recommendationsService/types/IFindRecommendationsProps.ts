@@ -12,12 +12,11 @@ interface IFindRecommendationsProps extends ICursorPagination {
   sessionId: Types.ObjectId
 
   filter?: IRecommendationFilter
-  excludeItemIds?: readonly Types.ObjectId[]
 }
 
 type TReadRecommendationFeedPageProps = Pick<
   IFindRecommendationsProps,
-  "cursor" | "filter" | "limit" | "excludeItemIds"
+  "cursor" | "filter" | "limit"
 >
 
 export type { IFindRecommendationsProps, TReadRecommendationFeedPageProps }

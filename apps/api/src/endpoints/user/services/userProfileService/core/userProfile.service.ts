@@ -34,7 +34,7 @@ class UserProfileService {
     const summary = await this.userItemRepository.readLibrarySummary(user._id)
 
     return {
-      id: user._id.toHexString(),
+      userId: user._id.toHexString(),
       username: user.username,
       displayName: user.displayName,
       avatarUrl: resolveMediaUrl(user.avatar, this.storageService) ?? null,

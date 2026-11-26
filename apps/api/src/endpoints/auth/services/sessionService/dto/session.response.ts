@@ -3,8 +3,10 @@ import { ECountry } from "@entities/shared/schemas/ECountry"
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 
 class SessionResponseDto {
-  @ApiProperty({ description: SWAGGER_DICTIONARY.auth.dto.sessionResponse.id })
-  id: string
+  @ApiProperty({
+    description: SWAGGER_DICTIONARY.auth.dto.sessionResponse.sessionId,
+  })
+  sessionId: string
 
   @ApiProperty({
     description: SWAGGER_DICTIONARY.auth.dto.sessionResponse.userAgent,

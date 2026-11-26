@@ -3,19 +3,12 @@ import { ApiProperty } from "@nestjs/swagger"
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 import { EItemType } from "@entities/item/schemas/EItemType"
 import { LanguageTextResponseDto } from "@entities/shared/dto/response/languageText.response"
-import { MediaResponseDto } from "@entities/shared/dto/response/media.response"
-import { EMediaType } from "@entities/shared/schemas/EMediaType"
 import { USER_ITEM_LIBRARY_STATUSES } from "@entities/userItem/static/USER_ITEM_LIBRARY_STATUSES"
 import type { TLibraryStatus } from "@entities/userItem/types/TLibraryStatus"
 
-class RecommendationPosterResponseDto extends MediaResponseDto {
-  @ApiProperty({ enum: [EMediaType.POSTER] })
-  override type: EMediaType.POSTER = EMediaType.POSTER
-}
-
 class RecommendationCardResponseDto {
   @ApiProperty({ type: String })
-  id: string
+  itemId: string
 
   @ApiProperty({ enum: EItemType })
   type: EItemType
@@ -23,10 +16,20 @@ class RecommendationCardResponseDto {
   @ApiProperty({ type: LanguageTextResponseDto })
   title: LanguageTextResponseDto
 
-  @ApiProperty({ type: [RecommendationPosterResponseDto] })
-  media: RecommendationPosterResponseDto[]
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: SWAGGER_DICTIONARY.item.posterUrl,
+  })
+  posterUrl: string | null
 
-  @ApiProperty({ type: Number, minimum: 1, maximum: 10, nullable: true })
+  @ApiProperty({
+    type: Number,
+    minimum: 1,
+    maximum: 10,
+    nullable: true,
+    description: SWAGGER_DICTIONARY.item.rating,
+  })
   ratingAverage: number | null
 
   @ApiProperty({ type: "integer", minimum: 1, maximum: 10, nullable: true })

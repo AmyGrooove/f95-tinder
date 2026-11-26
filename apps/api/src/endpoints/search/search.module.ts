@@ -1,7 +1,6 @@
 import { Module } from "@nestjs/common"
 
 import { ItemModule } from "@entities/item/item.module"
-import { ItemCollectionModule } from "@entities/itemCollection/itemCollection.module"
 import { ItemStatsModule } from "@entities/itemStats/itemStats.module"
 import { UserModule } from "@entities/user/user.module"
 import { UserItemModule } from "@entities/userItem/userItem.module"
@@ -26,7 +25,6 @@ import { AuthModule } from "@endpoints/auth/auth.module"
   imports: [
     AuthModule,
     ItemModule,
-    ItemCollectionModule,
     ItemStatsModule,
     UserModule,
     UserItemModule,

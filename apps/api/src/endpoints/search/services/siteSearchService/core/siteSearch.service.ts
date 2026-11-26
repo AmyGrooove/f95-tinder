@@ -8,26 +8,22 @@ import {
 import { Types } from "mongoose"
 
 import { CollectionRepository } from "@entities/collection/services/collectionRepository"
-import { EItemField } from "@entities/item/schemas/EItemField"
 import { ItemRepository } from "@entities/item/services/itemRepository"
-import type { IItemPosterCard } from "@entities/item/services/itemRepository"
 import { EItemType } from "@entities/item/schemas/EItemType"
-import { ItemCollectionRepository } from "@entities/itemCollection/services/itemCollectionRepository"
+import { calculateItemRatingScore } from "@entities/itemStats/functions/calculateItemRatingScore"
 import { ItemStatsRepository } from "@entities/itemStats/services/itemStatsRepository"
 import { ELanguage } from "@entities/shared/schemas/ELanguage"
+import { EMediaType } from "@entities/shared/schemas/EMediaType"
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
-import { filterSingleValues } from "@entities/shared/functions/filterSingleValues"
+import { SiteRatingsStatsRepository } from "@entities/siteStats/services/siteRatingsStatsRepository"
 import { UserRepository } from "@entities/user/services/userRepository"
 import { UserCollectionRepository } from "@entities/userCollection/services/userCollectionRepository"
-import { EUserItemStatus } from "@entities/userItem/schemas/EUserItemStatus"
 import { UserItemRepository } from "@entities/userItem/services/userItemRepository"
-import { USER_ITEM_LIBRARY_STATUSES } from "@entities/userItem/static/USER_ITEM_LIBRARY_STATUSES"
 import { COLLECTION_TYPES } from "@entities/collection/schemas/ECollectionType"
 import { AuthService } from "@endpoints/auth/services/authService"
 import { mapMediaSources } from "@endpoints/shared/functions/mapMediaSources"
 import { resolveMediaUrl } from "@endpoints/shared/functions/resolveMediaUrl"
 import { SEARCH_SETTINGS } from "@endpoints/search/static/SEARCH_SETTINGS"
-import { SEARCH_ITEM_FIELDS } from "@endpoints/search/static/SEARCH_ITEM_FIELDS"
 import { CacheService } from "@infrastructure/cache/services/cacheService"
 import { CursorService } from "@infrastructure/cache/services/cursorService"
 import type { ValueFilter } from "@entities/shared/types/ValueFilter"
@@ -49,7 +45,6 @@ import type { SearchBodyDto } from "../dto/search.body"
 import type { SearchResponseDto } from "../dto/search.response"
 import { ESort } from "@entities/shared/types/ESort"
 import { ESearchGroup } from "../types/ESearchGroup"
-import type { IItemSearchPersonalFilters } from "../types/IItemSearchPersonalFilters"
 import type { IReadSearchGroupPageProps } from "../types/IReadSearchGroupPageProps"
 import type { ISearchGroupOptions } from "../types/ISearchGroupOptions"
 import type { ISearchGroupProps } from "../types/ISearchGroupProps"
@@ -67,8 +62,8 @@ class SiteSearchService {
     private readonly userItemRepository: UserItemRepository,
     private readonly userCollectionRepository: UserCollectionRepository,
     private readonly itemStatsRepository: ItemStatsRepository,
-    private readonly itemCollectionRepository: ItemCollectionRepository,
     private readonly storageService: StorageService,
+    private readonly siteRatingsStatsRepository: SiteRatingsStatsRepository,
   ) {}
 
   async search(
@@ -76,7 +71,6 @@ class SiteSearchService {
     accessToken?: unknown,
   ): Promise<SearchResponseDto> {
     const limit = body.limit ?? 20
-    const isPersonalFilteringEnabled = body.isPersonalFilteringEnabled === true
     const selected = this.selectGroups(body)
     const isLatestRelease =
       selected.includes(ESearchGroup.ITEMS) &&
@@ -92,95 +86,20 @@ class SiteSearchService {
     }
 
     const options = this.prepareGroups(body)
-    const collectionItemId = body.collections?.itemId?.toLowerCase()
-    const collectionAuthorId = body.collections?.authorId?.toLowerCase()
-    const collectionFavoritedByUserId =
-      body.collections?.favoritedByUserId?.toLowerCase()
-    this.validateRange(body.items?.userRating)
 
     try {
       const viewerId = isUndefined(accessToken)
         ? undefined
         : await this.authenticateViewer(accessToken)
-      const isVerifiedViewer = !isUndefined(viewerId)
-      const isLegacyPersonalFilterActive =
-        isVerifiedViewer && isPersonalFilteringEnabled
-      const itemFilters = this.prepareItemPersonalFilters(
-        isVerifiedViewer ? body.items : undefined,
-        isLegacyPersonalFilterActive,
-      )
-      const isHiddenCollectionExcluded =
-        isVerifiedViewer &&
-        (body.collections?.isHiddenExcluded ?? isPersonalFilteringEnabled)
-      const isFavoriteCollection =
-        isVerifiedViewer && body.collections?.isFavorite === true
-      if (itemFilters.statuses?.length === 0) {
-        options.items.isImpossible = true
-      }
 
-      if (!isUndefined(viewerId) && body.collections?.isMine === true) {
-        options.collections.filter.push(
-          `authorId = ${JSON.stringify(viewerId.toHexString())}`,
-        )
-      }
-
-      if (!isUndefined(collectionAuthorId)) {
-        options.collections.filter.push(
-          `authorId = ${JSON.stringify(collectionAuthorId)}`,
-        )
-      }
-
-      const isAnyAdditionalItemFilterActive =
-        itemFilters.isFavorite ||
-        !isUndefined(itemFilters.isUserItemPresent) ||
-        !isUndefined(itemFilters.statuses) ||
-        !isUndefined(itemFilters.userRating)
       const isItemCandidatePage =
         isLatestRelease ||
-        (isUndefined(body.search) && body.items?.sort === ESort.RATING) ||
-        itemFilters.isCompletedOrDroppedExcluded ||
-        itemFilters.isBlockedExcluded ||
-        isAnyAdditionalItemFilterActive
-      const isCollectionCandidatePage =
-        isHiddenCollectionExcluded ||
-        isFavoriteCollection ||
-        !isUndefined(collectionAuthorId) ||
-        !isUndefined(collectionFavoritedByUserId)
-      const isItemFilterDifferentFromLegacy =
-        itemFilters.isCompletedOrDroppedExcluded !==
-          isLegacyPersonalFilterActive ||
-        itemFilters.isBlockedExcluded !== isLegacyPersonalFilterActive ||
-        isAnyAdditionalItemFilterActive
-      const isCollectionFilterDifferentFromLegacy =
-        isHiddenCollectionExcluded !== isLegacyPersonalFilterActive ||
-        isFavoriteCollection
-      const candidateGroups = new Set<ESearchGroup>([
-        ...(isItemCandidatePage ? [ESearchGroup.ITEMS] : []),
-        ...(isCollectionCandidatePage ? [ESearchGroup.COLLECTIONS] : []),
-      ])
+        (isUndefined(body.search) && body.items?.sort === ESort.RATING)
       const scope = [
         "search",
         body.search ?? null,
         limit,
         selected.map((group) => [group, options[group]]),
-        viewerId?.toHexString() ?? null,
-        isLegacyPersonalFilterActive,
-        ...(selected.includes(ESearchGroup.ITEMS) &&
-        isItemFilterDifferentFromLegacy
-          ? [itemFilters]
-          : []),
-        ...(selected.includes(ESearchGroup.COLLECTIONS) &&
-        isCollectionFilterDifferentFromLegacy
-          ? [{ isHiddenCollectionExcluded, isFavoriteCollection }]
-          : []),
-        ...(selected.includes(ESearchGroup.COLLECTIONS) &&
-        !isUndefined(collectionItemId)
-          ? [{ collectionItemId }]
-          : []),
-        ...(selected.includes(ESearchGroup.COLLECTIONS) &&
-        !isUndefined(collectionFavoritedByUserId)
-          ? [{ collectionFavoritedByUserId }]
-          : []),
       ]
       const now = Date.now()
       const position = isUndefined(body.cursor)
@@ -209,7 +128,8 @@ class SiteSearchService {
                     (isInt(offset) &&
                       offset > 0 &&
                       offset < SEARCH_SETTINGS.maxTotalHits &&
-                      (candidateGroups.has(selected[index]) ||
+                      ((isItemCandidatePage &&
+                        selected[index] === ESearchGroup.ITEMS) ||
                         offset % limit === 0)),
                 )
               )
@@ -223,23 +143,9 @@ class SiteSearchService {
         ]),
       )
 
-      const collectionOptions =
-        isNil(offsets.get(ESearchGroup.COLLECTIONS)) ||
-        options.collections.isImpossible === true
-          ? options.collections
-          : await this.applyCollectionIdFilters({
-              options: options.collections,
-              itemId: collectionItemId,
-              favoritedByUserId: collectionFavoritedByUserId,
-            })
-
       const isAnyGroupActive = selected.some(
         (group) =>
-          !isNil(offsets.get(group)) &&
-          (group === ESearchGroup.COLLECTIONS
-            ? collectionOptions
-            : options[group]
-          ).isImpossible !== true,
+          !isNil(offsets.get(group)) && options[group].isImpossible !== true,
       )
 
       if (!isAnyGroupActive) {
@@ -269,25 +175,17 @@ class SiteSearchService {
                   `latestReleaseDate <= ${cutoff}`,
                 ],
               },
-          isCandidatePage: candidateGroups.has(ESearchGroup.ITEMS),
-          load: (ids) =>
-            this.loadItems({ ids, viewerId, filters: itemFilters }),
+          isCandidatePage: isItemCandidatePage,
+          load: (ids) => this.loadItems(ids),
         }),
         this.readGroupPage({
           body,
           limit,
           group: ESearchGroup.COLLECTIONS,
           offset: offsets.get(ESearchGroup.COLLECTIONS),
-          props: collectionOptions,
-          isCandidatePage: candidateGroups.has(ESearchGroup.COLLECTIONS),
-          load: (ids) =>
-            this.loadCollections({
-              ids,
-              authorId: collectionAuthorId,
-              viewerId,
-              isHiddenExcluded: isHiddenCollectionExcluded,
-              isFavorite: isFavoriteCollection,
-            }),
+          props: options.collections,
+          isCandidatePage: false,
+          load: (ids) => this.loadCollections(ids),
         }),
         this.readGroupPage({
           body,
@@ -312,10 +210,15 @@ class SiteSearchService {
           })
         : null
 
+      const [itemCards, collectionCards] = await Promise.all([
+        this.enrichItemCards(items.cards, viewerId),
+        this.enrichCollectionCards(collections.cards),
+      ])
+
       return {
-        items: items.cards,
-        collections: await this.enrichCollectionCards(collections.cards),
-        users: users.cards,
+        items: itemCards,
+        collections: collectionCards,
+        users: users.cards.map(({ id, ...card }) => ({ userId: id, ...card })),
         nextCursor,
       }
     } catch (error) {
@@ -329,57 +232,8 @@ class SiteSearchService {
     }
   }
 
-  private async applyCollectionIdFilters(props: {
-    options: ISearchGroupOptions
-    itemId?: string
-    favoritedByUserId?: string
-  }) {
-    const { options, itemId, favoritedByUserId } = props
-
-    const [memberIds, favoriteIds] = await Promise.all([
-      isUndefined(itemId)
-        ? undefined
-        : this.readCollectionIdsByItem(new Types.ObjectId(itemId)),
-      isUndefined(favoritedByUserId)
-        ? undefined
-        : this.userCollectionRepository.readFavoriteCollectionIds(
-            new Types.ObjectId(favoritedByUserId),
-          ),
-    ])
-    const favoriteIdSet =
-      !isUndefined(memberIds) && !isUndefined(favoriteIds)
-        ? new Set(favoriteIds)
-        : undefined
-    const collectionIds =
-      !isUndefined(memberIds) && !isUndefined(favoriteIdSet)
-        ? memberIds.filter((id) => favoriteIdSet.has(id))
-        : (memberIds ?? favoriteIds)
-
-    if (isUndefined(collectionIds)) {
-      return options
-    }
-
-    return collectionIds.length === 0
-      ? { ...options, isImpossible: true }
-      : {
-          ...options,
-          filter: [...options.filter, `id IN ${JSON.stringify(collectionIds)}`],
-        }
-  }
-
-  private async readCollectionIdsByItem(itemId: Types.ObjectId) {
-    const isAvailable = await this.itemRepository.read.checkIsExists({
-      _id: itemId,
-      deletedAt: null,
-    })
-
-    return isAvailable
-      ? this.itemCollectionRepository.readPublicCollectionIdsByItem(itemId)
-      : []
-  }
-
   private selectGroups(props: SearchBodyDto) {
-    const { entities } = props
+    const entities = props.items?.entities
 
     const included = [...(entities?.allOf ?? []), ...(entities?.anyOf ?? [])]
 
@@ -410,9 +264,7 @@ class SiteSearchService {
   ): Record<ESearchGroup, ISearchGroupOptions> {
     const { items, collections, users } = body
     const itemSort = items?.sort ?? ESort.RELEVANCE
-    const itemDirection =
-      items?.direction ??
-      (itemSort === ESort.TITLE ? ESortDirection.ASC : ESortDirection.DESC)
+    const itemDirection = items?.direction ?? ESortDirection.DESC
     const collectionSort = collections?.sort ?? ESort.RELEVANCE
     const collectionDirection =
       collections?.direction ??
@@ -442,25 +294,20 @@ class SiteSearchService {
         sort:
           itemSort === ESort.LATEST_RELEASE_DATE
             ? ["latestReleaseDate:desc", "id:asc"]
-            : itemSort === ESort.TITLE
+            : itemSort === ESort.RELEASE_DATE
               ? [
-                  `sortTitle.${items?.language ?? ELanguage.RUSSIAN}:${itemDirection}`,
+                  "hasReleaseDate:desc",
+                  `releaseDate:${itemDirection}`,
                   "id:asc",
                 ]
-              : itemSort === ESort.RELEASE_DATE
+              : itemSort === ESort.RATING
                 ? [
-                    "hasReleaseDate:desc",
-                    `releaseDate:${itemDirection}`,
+                    "hasRating:desc",
+                    `ratingScore:${itemDirection}`,
+                    "ratingsCount:desc",
                     "id:asc",
                   ]
-                : itemSort === ESort.RATING
-                  ? [
-                      "hasRating:desc",
-                      `ratingScore:${itemDirection}`,
-                      "ratingsCount:desc",
-                      "id:asc",
-                    ]
-                  : undefined,
+                : undefined,
       },
       collections: {
         isImpossible:
@@ -511,18 +358,15 @@ class SiteSearchService {
         )
       : items?.types
 
-    const durationField =
-      SEARCH_ITEM_FIELDS[items?.duration?.field ?? EItemField.DURATION]
+    const tagFilters = (items?.tags ?? []).flatMap((group) =>
+      this.createValueFilters("tagIds", group),
+    )
 
     return [
       ...(isNil(types) ? [] : [`type IN ${JSON.stringify([...types].sort())}`]),
       ...(isLatestRelease ? ["latestReleaseDate IS NOT NULL"] : []),
-      ...this.createValueFilters("tagIds", items?.tags),
-      ...this.createValueFilters("countryTagIds", items?.countries),
-      ...this.createValueFilters("releaseStatusTagIds", items?.releaseStatuses),
+      ...[...new Set(tagFilters)].sort(),
       ...this.createRangeFilters("rating", items?.rating),
-      ...this.createRangeFilters("releaseYear", items?.releaseYear),
-      ...this.createRangeFilters(`fields.${durationField}`, items?.duration),
     ]
   }
 
@@ -554,31 +398,6 @@ class SiteSearchService {
       ...(isNil(range.min) ? [] : [`${attribute} >= ${range.min}`]),
       ...(isNil(range.max) ? [] : [`${attribute} <= ${range.max}`]),
     ]
-  }
-
-  private prepareItemPersonalFilters(
-    items: SearchBodyDto["items"],
-    isLegacyPersonalFilterActive: boolean,
-  ): IItemSearchPersonalFilters {
-    const { statuses, isUserItemPresent, userRating } = items ?? {}
-    const libraryStatuses = [...USER_ITEM_LIBRARY_STATUSES, "outside"] as const
-    const allowedStatuses = filterSingleValues(libraryStatuses, statuses)
-
-    return {
-      isCompletedOrDroppedExcluded:
-        items?.isCompletedOrDroppedExcluded ?? isLegacyPersonalFilterActive,
-      isBlockedExcluded:
-        items?.isBlockedExcluded ?? isLegacyPersonalFilterActive,
-      isFavorite: items?.isFavorite === true,
-      isUserItemPresent,
-      statuses:
-        allowedStatuses.length === libraryStatuses.length
-          ? undefined
-          : allowedStatuses,
-      userRating: isUndefined(userRating)
-        ? undefined
-        : { min: userRating.min, max: userRating.max },
-    }
   }
 
   private createValueFilters(attribute: string, filter?: ValueFilter<string>) {
@@ -674,128 +493,87 @@ class SiteSearchService {
     return ranked.slice(offset)
   }
 
-  private async loadItems(props: {
-    ids: string[]
-    viewerId?: Types.ObjectId
-    filters: IItemSearchPersonalFilters
-  }): Promise<SearchResponseDto["items"]> {
-    const { ids, viewerId, filters } = props
-
+  private async loadItems(ids: string[]) {
     if (ids.length === 0) {
       return []
     }
 
-    const itemIds = ids.map((id) => new Types.ObjectId(id))
-    const [cards, userItems, stats] = await Promise.all([
-      this.itemRepository.readPosterCardsByIds(itemIds),
-      !isUndefined(viewerId)
-        ? this.userItemRepository.read.findMany(
-            { user: viewerId, item: { $in: itemIds } },
-            { _id: 0, item: 1, status: 1, rating: 1, isFavorite: 1 },
-          )
-        : [],
+    const items = await this.itemRepository.readPosterCardsByIds(
+      ids.map((id) => new Types.ObjectId(id)),
+    )
+
+    return items.map((item) => ({
+      id: String(item._id),
+      type: item.type,
+      title: {
+        [ELanguage.RUSSIAN]: item.title[ELanguage.RUSSIAN],
+        [ELanguage.ENGLISH]: item.title[ELanguage.ENGLISH],
+      },
+      posterUrl:
+        mapMediaSources(item.media, this.storageService)[0]?.src ?? null,
+    }))
+  }
+
+  private async enrichItemCards(
+    cards: Awaited<ReturnType<SiteSearchService["loadItems"]>>,
+    viewerId?: Types.ObjectId,
+  ): Promise<SearchResponseDto["items"]> {
+    if (cards.length === 0) {
+      return []
+    }
+
+    const itemIds = cards.map(({ id }) => new Types.ObjectId(id))
+    const [viewerEntries, stats, siteRatingAverage] = await Promise.all([
+      isUndefined(viewerId)
+        ? []
+        : this.userItemRepository.readCurrentReactions(viewerId, itemIds),
       this.itemStatsRepository.read.findMany(
         { item: { $in: itemIds } },
-        { _id: 0, item: 1, ratingAverage: 1 },
+        { _id: 0, item: 1, ratingAverage: 1, ratingsCount: 1 },
       ),
+      this.siteRatingsStatsRepository.readAverage(),
     ])
-    const userItemsById = new Map(
-      userItems.map((item) => [String(item.item), item]),
+    const viewerByItemId = new Map(
+      viewerEntries.map(({ item, status, rating, isFavorite }) => [
+        item.toHexString(),
+        { status, rating: rating ?? null, isFavorite: isFavorite ?? false },
+      ]),
     )
-    const ratingsById = new Map(
-      stats.map((item) => [String(item.item), item.ratingAverage]),
+    const statsByItemId = new Map(
+      stats.map((entry) => [String(entry.item), entry]),
     )
 
-    return cards.flatMap((item) => {
-      const card = this.mapItem(item)
-      const userItem = userItemsById.get(card.id)
-      const status = userItem?.status
-      const userStatus =
-        USER_ITEM_LIBRARY_STATUSES.find(
-          (libraryStatus) => libraryStatus === status,
-        ) ?? null
-      const userRating =
-        status === EUserItemStatus.SKIPPED ? null : (userItem?.rating ?? null)
-      if (
-        (filters.isCompletedOrDroppedExcluded &&
-          (status === EUserItemStatus.COMPLETED ||
-            status === EUserItemStatus.DROPPED)) ||
-        (filters.isBlockedExcluded && status === EUserItemStatus.BLOCKED) ||
-        (filters.isFavorite && userItem?.isFavorite !== true) ||
-        (!isUndefined(filters.isUserItemPresent) &&
-          filters.isUserItemPresent !== !isUndefined(userItem)) ||
-        filters.statuses?.includes(userStatus ?? "outside") === false ||
-        (!isUndefined(filters.userRating) &&
-          (isNil(userRating) ||
-            (!isUndefined(filters.userRating.min) &&
-              userRating < filters.userRating.min) ||
-            (!isUndefined(filters.userRating.max) &&
-              userRating > filters.userRating.max)))
-      ) {
-        return []
+    return cards.map(({ id, ...card }) => {
+      const itemStats = statsByItemId.get(id)
+
+      return {
+        itemId: id,
+        ...card,
+        rating: calculateItemRatingScore({
+          ratingAverage: itemStats?.ratingAverage ?? null,
+          ratingsCount: itemStats?.ratingsCount ?? 0,
+          siteRatingAverage,
+        }),
+        viewer: viewerByItemId.get(id) ?? null,
       }
-
-      return [
-        {
-          ...card,
-          rating: ratingsById.get(card.id) ?? null,
-          userRating,
-          userStatus,
-        },
-      ]
     })
   }
 
-  private async loadCollections(props: {
-    ids: string[]
-    authorId?: string
-    viewerId?: Types.ObjectId
-    isHiddenExcluded: boolean
-    isFavorite: boolean
-  }) {
-    const { ids, authorId, viewerId, isHiddenExcluded, isFavorite } = props
-
+  private async loadCollections(ids: string[]) {
     if (ids.length === 0) {
       return []
     }
 
-    const collectionIds = ids.map((id) => new Types.ObjectId(id))
-    const [documents, reactions] = await Promise.all([
-      this.collectionRepository.read.findMany(
-        {
-          _id: { $in: collectionIds },
-          deletedAt: null,
-          type: { $in: COLLECTION_TYPES },
-          ...(isUndefined(authorId)
-            ? {}
-            : { author: new Types.ObjectId(authorId) }),
-        },
-        { _id: 1, type: 1, title: 1, media: 1, author: 1 },
-      ),
-      isUndefined(viewerId) || (!isHiddenExcluded && !isFavorite)
-        ? []
-        : this.userCollectionRepository.read.findMany(
-            {
-              user: viewerId,
-              collectionId: { $in: collectionIds },
-            },
-            { _id: 0, collectionId: 1, isHidden: 1, isFavorite: 1 },
-          ),
-    ])
-    const reactionsById = new Map(
-      reactions.map((reaction) => [String(reaction.collectionId), reaction]),
+    const documents = await this.collectionRepository.read.findMany(
+      {
+        _id: { $in: ids.map((id) => new Types.ObjectId(id)) },
+        deletedAt: null,
+        type: { $in: COLLECTION_TYPES },
+      },
+      { _id: 1, type: 1, title: 1, media: 1, author: 1 },
     )
 
-    const visibleIds = ids.filter((id) => {
-      const reaction = reactionsById.get(id)
-
-      return (
-        (!isHiddenExcluded || reaction?.isHidden !== true) &&
-        (!isFavorite || reaction?.isFavorite === true)
-      )
-    })
-
-    return this.orderCards(visibleIds, documents).map((collection) => ({
+    return this.orderCards(ids, documents).map((collection) => ({
       id: String(collection._id),
       authorId: collection.author,
       type: collection.type,
@@ -803,7 +581,13 @@ class SiteSearchService {
         [ELanguage.RUSSIAN]: collection.title[ELanguage.RUSSIAN],
         [ELanguage.ENGLISH]: collection.title[ELanguage.ENGLISH],
       },
-      media: mapMediaSources(collection.media, this.storageService),
+      posterUrl:
+        mapMediaSources(
+          (collection.media ?? []).filter(
+            (media) => media.type === EMediaType.POSTER,
+          ),
+          this.storageService,
+        )[0]?.src ?? null,
     }))
   }
 
@@ -814,11 +598,7 @@ class SiteSearchService {
       return []
     }
 
-    const collectionIds = cards.map((card) => {
-      const { id } = card
-
-      return new Types.ObjectId(id)
-    })
+    const collectionIds = cards.map(({ id }) => new Types.ObjectId(id))
     const authorIds = [
       ...new Set(
         cards.flatMap((card) => {
@@ -850,28 +630,29 @@ class SiteSearchService {
     )
 
     return cards.map((entry) => {
-      const { authorId, ...card } = entry
+      const { id, authorId, ...card } = entry
 
       const author = authorsById.get(String(authorId))
 
       return {
+        collectionId: id,
         ...card,
         author: isNil(author)
           ? null
           : {
-              id: String(author._id),
-              avatar:
+              userId: String(author._id),
+              avatarUrl:
                 resolveMediaUrl(author.avatar, this.storageService) ?? null,
               displayName: author.displayName,
             },
         isSiteCollection: isNil(authorId),
-        itemCount: countsById.get(card.id) ?? 0,
-        ratingAverage: ratings.get(card.id) ?? null,
+        itemCount: countsById.get(id) ?? 0,
+        ratingAverage: ratings.get(id) ?? null,
       }
     })
   }
 
-  private async loadUsers(ids: string[]): Promise<SearchResponseDto["users"]> {
+  private async loadUsers(ids: string[]) {
     if (ids.length === 0) {
       return []
     }
@@ -902,18 +683,6 @@ class SiteSearchService {
 
       return isNil(document) ? [] : [document]
     })
-  }
-
-  private mapItem(item: IItemPosterCard) {
-    return {
-      id: String(item._id),
-      type: item.type,
-      title: {
-        [ELanguage.RUSSIAN]: item.title[ELanguage.RUSSIAN],
-        [ELanguage.ENGLISH]: item.title[ELanguage.ENGLISH],
-      },
-      media: mapMediaSources(item.media, this.storageService),
-    }
   }
 }
 

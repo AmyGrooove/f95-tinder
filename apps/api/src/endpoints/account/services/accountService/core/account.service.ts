@@ -192,7 +192,7 @@ class AccountService {
 
     return {
       user: {
-        id: user._id.toHexString(),
+        userId: user._id.toHexString(),
         username: user.username,
         displayName: user.displayName,
         avatarUrl: resolveMediaUrl(user.avatar, this.storageService) ?? null,
@@ -200,7 +200,7 @@ class AccountService {
         role: user.role,
       },
       session: {
-        id: session._id.toHexString(),
+        sessionId: session._id.toHexString(),
         country: session.country,
         expiresAt: session.expiresAt.toISOString(),
       },

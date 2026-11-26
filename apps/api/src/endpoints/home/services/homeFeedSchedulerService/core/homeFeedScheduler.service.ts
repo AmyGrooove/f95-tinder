@@ -20,7 +20,7 @@ class HomeFeedSchedulerService {
   })
   async prepareFeed() {
     try {
-      await this.homeFeedService.getFeed()
+      await this.homeFeedService.getOrCreateDailySelection()
     } catch (error) {
       this.loggerService.error(DICTIONARY.home.prepareFeedFailed, error, {
         context: HomeFeedSchedulerService.name,

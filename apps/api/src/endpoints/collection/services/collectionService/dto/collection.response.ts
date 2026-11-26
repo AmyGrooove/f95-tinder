@@ -1,5 +1,11 @@
-import { ApiExtraModels, ApiProperty, getSchemaPath } from "@nestjs/swagger"
+import {
+  ApiExtraModels,
+  ApiProperty,
+  OmitType,
+  getSchemaPath,
+} from "@nestjs/swagger"
 
+import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 import { ECollectionType } from "@entities/collection/schemas/ECollectionType"
 
 import { LanguageTextResponseDto } from "@entities/shared/dto/response/languageText.response"
@@ -7,24 +13,38 @@ import { MediaResponseDto } from "@entities/shared/dto/response/media.response"
 import { GroupBlockResponseDto } from "./groupBlock.response"
 import { TextBlockResponseDto } from "./textBlock.response"
 
-@ApiExtraModels(GroupBlockResponseDto, TextBlockResponseDto)
 class CollectionAuthorResponseDto {
   @ApiProperty({ type: String })
-  id: string
+  userId: string
 
   @ApiProperty({ type: String, nullable: true })
-  avatar: string | null
+  avatarUrl: string | null
 
   @ApiProperty({ type: String })
   displayName: string
 }
 
+class CollectionGroupBlockResponseDto extends OmitType(GroupBlockResponseDto, [
+  "id",
+] as const) {
+  @ApiProperty({ type: String })
+  blockId: string
+}
+
+class CollectionTextBlockResponseDto extends OmitType(TextBlockResponseDto, [
+  "id",
+] as const) {
+  @ApiProperty({ type: String })
+  blockId: string
+}
+
+@ApiExtraModels(CollectionGroupBlockResponseDto, CollectionTextBlockResponseDto)
 class CollectionResponseDto {
   @ApiProperty({ type: Number, minimum: 0, maximum: Number.MAX_SAFE_INTEGER })
   version: number
 
   @ApiProperty({ type: String })
-  id: string
+  collectionId: string
 
   @ApiProperty({ type: CollectionAuthorResponseDto, nullable: true })
   author: CollectionAuthorResponseDto | null
@@ -38,6 +58,13 @@ class CollectionResponseDto {
   @ApiProperty({ type: LanguageTextResponseDto })
   description: LanguageTextResponseDto
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: SWAGGER_DICTIONARY.collection.posterUrl,
+  })
+  posterUrl: string | null
+
   @ApiProperty({ type: [MediaResponseDto] })
   media: MediaResponseDto[]
 
@@ -45,19 +72,19 @@ class CollectionResponseDto {
     type: "array",
     items: {
       oneOf: [
-        { $ref: getSchemaPath(GroupBlockResponseDto) },
-        { $ref: getSchemaPath(TextBlockResponseDto) },
+        { $ref: getSchemaPath(CollectionGroupBlockResponseDto) },
+        { $ref: getSchemaPath(CollectionTextBlockResponseDto) },
       ],
       discriminator: {
         propertyName: "type",
         mapping: {
-          group: getSchemaPath(GroupBlockResponseDto),
-          text: getSchemaPath(TextBlockResponseDto),
+          group: getSchemaPath(CollectionGroupBlockResponseDto),
+          text: getSchemaPath(CollectionTextBlockResponseDto),
         },
       },
     },
   })
-  blocks: (GroupBlockResponseDto | TextBlockResponseDto)[]
+  blocks: (CollectionGroupBlockResponseDto | CollectionTextBlockResponseDto)[]
 
   @ApiProperty({ type: String, format: "date-time" })
   createdAt: string

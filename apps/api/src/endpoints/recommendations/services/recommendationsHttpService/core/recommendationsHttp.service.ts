@@ -20,7 +20,7 @@ class RecommendationsHttpService {
     accessToken: unknown,
     body: RecommendationsBodyDto,
   ): Promise<RecommendationsResponseDto> {
-    const { cursor, limit = 20, filter, excludeItemIds = [] } = body
+    const { cursor, limit = 20, filter } = body
     const { types, statuses, tags } = filter ?? {}
 
     try {
@@ -29,9 +29,6 @@ class RecommendationsHttpService {
         {
           cursor,
           limit,
-          ...(excludeItemIds.length > 0 && {
-            excludeItemIds: excludeItemIds.map((id) => new Types.ObjectId(id)),
-          }),
           filter: {
             types,
             library: statuses,
@@ -61,10 +58,11 @@ class RecommendationsHttpService {
           } = item
 
           return {
-            id: _id.toHexString(),
+            itemId: _id.toHexString(),
             type,
             title: { ru: title?.ru ?? null, en: title?.en ?? null },
-            media: mapMediaSources(media, this.storageService),
+            posterUrl:
+              mapMediaSources(media, this.storageService)[0]?.src ?? null,
             ratingAverage,
             userRating,
             userStatus,

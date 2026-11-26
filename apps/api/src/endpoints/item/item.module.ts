@@ -5,6 +5,7 @@ import { ItemModule } from "@entities/item/item.module"
 import { ItemRelationModule } from "@entities/itemRelation/itemRelation.module"
 import { ItemStatsModule } from "@entities/itemStats/itemStats.module"
 import { RelationModule } from "@entities/relation/relation.module"
+import { SiteStatsModule } from "@entities/siteStats/siteStats.module"
 import { TagModule } from "@entities/tag/tag.module"
 import { TagItemModule } from "@entities/tagItem/tagItem.module"
 import { StorageModule } from "@infrastructure/storage/storage.module"
@@ -18,6 +19,7 @@ import { ItemService } from "./services/itemService"
     ItemRelationModule,
     ItemStatsModule,
     RelationModule,
+    SiteStatsModule,
     TagModule,
     TagItemModule,
     UserItemEndpointModule,

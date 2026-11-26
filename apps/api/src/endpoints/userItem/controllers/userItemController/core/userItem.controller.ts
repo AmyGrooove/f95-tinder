@@ -27,7 +27,6 @@ import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 
 import {
   CreateUserItemBodyDto,
-  CreateExclusionBodyDto,
   UpdateUserItemBodyDto,
   CreateAttemptBodyDto,
   UpdateAttemptBodyDto,
@@ -53,6 +52,14 @@ class UserItemController {
         summary: "Добавить произведение в планы",
         value: { itemId: "507f1f77bcf86cd799439011", status: "planned" },
       },
+      skipped: {
+        summary: "Пропустить произведение на 90 суток",
+        value: { itemId: "507f1f77bcf86cd799439011", status: "skipped" },
+      },
+      blocked: {
+        summary: "Исключить произведение из рекомендаций бессрочно",
+        value: { itemId: "507f1f77bcf86cd799439011", status: "blocked" },
+      },
     },
   })
   @ApiEndpoint({
@@ -74,50 +81,6 @@ class UserItemController {
     await this.userItemService.create(accessToken, body)
   }
 
-  @Post("skip")
-  @HttpCode(204)
-  @ApiConsumes("application/json", "application/x-www-form-urlencoded")
-  @ApiEndpoint({
-    operationId: "UserItemController_skip",
-    summary: SWAGGER_DICTIONARY.userItem.skip,
-    description: SWAGGER_DICTIONARY.userItem.skipDescription,
-    response: {
-      status: 204,
-      description: SWAGGER_DICTIONARY.userItem.response,
-      headers: SWAGGER_RESPONSE_HEADERS.noStore,
-    },
-    errors: USER_ITEM_ERRORS.exclude,
-  })
-  @Header("Cache-Control", "no-store")
-  async skip(
-    @Cookies("__Host-accessToken") accessToken: unknown,
-    @Body() body: CreateExclusionBodyDto,
-  ) {
-    await this.userItemService.skip(accessToken, body)
-  }
-
-  @Post("block")
-  @HttpCode(204)
-  @ApiConsumes("application/json", "application/x-www-form-urlencoded")
-  @ApiEndpoint({
-    operationId: "UserItemController_block",
-    summary: SWAGGER_DICTIONARY.userItem.block,
-    description: SWAGGER_DICTIONARY.userItem.blockDescription,
-    response: {
-      status: 204,
-      description: SWAGGER_DICTIONARY.userItem.response,
-      headers: SWAGGER_RESPONSE_HEADERS.noStore,
-    },
-    errors: USER_ITEM_ERRORS.exclude,
-  })
-  @Header("Cache-Control", "no-store")
-  async block(
-    @Cookies("__Host-accessToken") accessToken: unknown,
-    @Body() body: CreateExclusionBodyDto,
-  ) {
-    await this.userItemService.block(accessToken, body)
-  }
-
   @Patch(":id")
   @HttpCode(204)
   @ApiParam({
@@ -127,6 +90,19 @@ class UserItemController {
     schema: { type: "string", pattern: REGEX.MONGO_OBJECT_ID.source },
   })
   @ApiConsumes("application/json")
+  @ApiBody({
+    type: UpdateUserItemBodyDto,
+    examples: {
+      setRating: {
+        summary: "Поставить оценку",
+        value: { rating: 8 },
+      },
+      clearRating: {
+        summary: "Снять оценку",
+        value: { rating: null },
+      },
+    },
+  })
   @ApiEndpoint({
     operationId: "UserItemController_update",
     summary: SWAGGER_DICTIONARY.userItem.update,

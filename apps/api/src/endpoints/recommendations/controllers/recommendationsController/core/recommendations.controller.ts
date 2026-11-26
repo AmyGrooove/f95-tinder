@@ -65,10 +65,10 @@ class RecommendationsController {
           value: {
             items: [
               {
-                id: "507f1f77bcf86cd799439011",
+                itemId: "507f1f77bcf86cd799439011",
                 type: "movie",
                 title: { ru: "Орбита", en: "Orbit" },
-                media: [],
+                posterUrl: null,
                 ratingAverage: 8.4,
                 userRating: null,
                 userStatus: null,

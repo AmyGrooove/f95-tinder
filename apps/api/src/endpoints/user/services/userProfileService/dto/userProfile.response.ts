@@ -33,7 +33,7 @@ class UserProfileSummaryResponseDto {
 
 class UserProfileResponseDto {
   @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
-  id: string
+  userId: string
 
   @ApiProperty({ example: SWAGGER_DICTIONARY.examples.username })
   username: string

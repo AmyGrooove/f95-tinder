@@ -32,10 +32,22 @@ class HomeController {
         dailyFeed: {
           summary: "Блоки дневной ленты",
           value: {
-            date: "2026-11-26",
+            dailyFeedDate: "2026-11-26",
             blocks: [
-              { type: "fact", id: "507f1f77bcf86cd799439011" },
-              { type: "collection", id: "507f1f77bcf86cd799439012" },
+              {
+                type: "fact",
+                factId: "507f1f77bcf86cd799439011",
+                text: { ru: "У фильма есть два монтажа", en: null },
+                author: {
+                  userId: "507f1f77bcf86cd799439013",
+                  displayName: "Киноклуб",
+                  avatarUrl: null,
+                },
+              },
+              {
+                type: "collection",
+                collectionId: "507f1f77bcf86cd799439012",
+              },
             ],
           },
         },

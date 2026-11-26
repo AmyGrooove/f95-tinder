@@ -156,6 +156,7 @@ class ItemRepository {
       eligibility,
       details: {
         ratingAverage: { $ifNull: ["$metrics.ratingAverage", null] },
+        ratingsCount: { $ifNull: ["$metrics.ratingsCount", 0] },
         userRating: {
           $ifNull: [{ $arrayElemAt: ["$libraryEntry.rating", 0] }, null],
         },

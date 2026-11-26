@@ -21,26 +21,23 @@ const itemNotFound = {
   status: 404,
   description: SWAGGER_DICTIONARY.item.notFound,
 }
-const duplicateEntry = {
-  status: 409,
-  description: DICTIONARY.userItem.alreadyAdded,
-  examples: {
-    duplicateEntry: createSwaggerErrorExample(
-      409,
-      "Запись уже существует",
-      DICTIONARY.userItem.alreadyAdded,
-    ),
-  },
-}
-
 const USER_ITEM_ERRORS = {
   create: [
     ...commonErrors,
     ...bodyErrors,
     itemNotFound,
-    { ...duplicateEntry, description: userItem.createConflict },
+    {
+      status: 409,
+      description: userItem.createConflict,
+      examples: {
+        duplicateEntry: createSwaggerErrorExample(
+          409,
+          "Запись уже существует",
+          DICTIONARY.userItem.alreadyAdded,
+        ),
+      },
+    },
   ],
-  exclude: [...commonErrors, ...bodyErrors, itemNotFound, duplicateEntry],
   remove: [...commonErrors, entryNotFound],
   update: [
     ...commonErrors,

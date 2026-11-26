@@ -4,9 +4,9 @@ import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 
 class WhoamiSessionResponseDto {
   @ApiProperty({
-    description: SWAGGER_DICTIONARY.account.dto.whoamiSessionResponse.id,
+    description: SWAGGER_DICTIONARY.account.dto.whoamiSessionResponse.sessionId,
   })
-  id: string
+  sessionId: string
 
   @ApiProperty({
     description: SWAGGER_DICTIONARY.common.sessionCountry,

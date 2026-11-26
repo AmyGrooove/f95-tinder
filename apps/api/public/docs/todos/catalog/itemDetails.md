@@ -10,12 +10,12 @@
 
 | Поле                   | Формат                                                                                                   |
 | ---------------------- | -------------------------------------------------------------------------------------------------------- |
-| `id`, `type`           | Строковый ID и тип Item                                                                                  |
+| `itemId`, `type`       | Строковый ID и тип Item                                                                                  |
 | `title`, `description` | `{ru, en}`, каждый перевод — строка или `null`                                                           |
 | `aliases`              | Массив строк                                                                                             |
-| `media`                | Массив `{src, type, language}`                                                                           |
-| `tags`                 | Массив `{id, key, group, name}`                                                                          |
-| `relations`            | Массив `{item: {id, type, title, media}, role: {id, key, name}}`                                         |
+| `media`                | Массив постеров, кадров и трейлеров `{src, type, language}`                                              |
+| `tags`                 | Массив `{tagId, key, group, name}`                                                                       |
+| `relations`            | Массив `{item: {itemId, type, title, posterUrl}, role: {roleId, key, name}}`                             |
 | `stats`                | `{ratingAverage, ratingsCount, favoritesCount, statusCounts}`                                            |
 | `releaseDate`          | Дата первого выпуска или `null`                                                                          |
 | `ageRestriction`       | Строка `"0"`, `"6"`, `"12"`, `"16"`, `"18"` или `"18++"` для игр, либо `null`                            |
@@ -23,13 +23,13 @@
 | `series`               | `{episodeCount, releasedEpisodeCount, episodeDuration, lastReleasedEpisodeAt, nextEpisodeAt}` или `null` |
 | `game`                 | `{mainStoryDuration, fullCompletionDuration}` или `null`                                                 |
 
-Даты передаются в ISO 8601. `lastReleasedEpisodeAt` — дата последней вышедшей серии. Внутри блоков неизвестные характеристики возвращаются как `null`. Длительности указаны в минутах. Пустые массивы возвращаются как `[]`. Названия тегов и ролей локализованы через `{ru, en}`. Поля `media.language` и `tags.group` допускают `null`.
+Даты передаются в ISO 8601. `lastReleasedEpisodeAt` — дата последней вышедшей серии. Внутри блоков неизвестные характеристики возвращаются как `null`. Длительности указаны в минутах. Пустые массивы возвращаются как `[]`. Названия тегов и ролей локализованы через `{ru, en}`. Поля `media.language` и `tags.group` допускают `null`. Поле `relations[].item.posterUrl` обязательно и содержит URL первого постера, для которого удалось разрешить URL, в порядке хранения. Если такого постера нет, возвращается `null`.
 
 Ответ включает прямые теги и прямые связи в обоих направлениях. Теги упорядочены по убыванию `relevanceScore`, при равенстве по ID тега. Связи упорядочены по ID связи. Роль берётся со стороны связанного произведения, её имя переопределяется отдельно для каждого заданного перевода. Строка из словаря используется для перевода без переопределения. Отсутствующие и удалённые связанные произведения и связи с отсутствующей ролью пропускаются. Связи возвращаются без рекурсии и пагинации.
 
-`stats` читается из `ItemStats`. `ratingAverage` — средняя оценка от 1 до 10 или `null` при отсутствии оценок. `ratingsCount` и `favoritesCount` — целые неотрицательные счётчики. `statusCounts` содержит `planned`, `inProgress`, `onHold`, `completed`, `dropped`. При отсутствии `ItemStats` среднее равно `null`, все счётчики равны 0.
+`stats` содержит статистику из `ItemStats`. `ratingAverage` — значение от 1 до 10 по [формуле общего рейтинга](../../api/readme.md#item-rating) или `null` при отсутствии оценок. `ratingsCount` и `favoritesCount` — целые неотрицательные счётчики. `statusCounts` содержит `planned`, `inProgress`, `onHold`, `completed`, `dropped`. При отсутствии `ItemStats` рейтинг равен `null`, все счётчики равны 0.
 
-Личная запись доступна через [GET /items/:id/user](../../api/requestFlows/catalog.md#item-user), коллекции — через [QUERY /search](../../api/requestFlows/catalog.md#search).
+Личная запись доступна через [GET /items/:id/user](../../api/requestFlows/catalog.md#item-user). Блок «В коллекциях» и полный список подборок с произведением ожидают публичной выдачи.
 
 | Код   | Условие                                |
 | ----- | -------------------------------------- |

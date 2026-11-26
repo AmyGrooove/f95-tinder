@@ -15,6 +15,7 @@ import { AuthService } from "@endpoints/auth/services/authService"
 import { ItemRepository } from "@entities/item/services/itemRepository"
 import { EItemType } from "@entities/item/schemas/EItemType"
 import { UserRepository } from "@entities/user/services/userRepository"
+import { createCurrentUserItemFilter } from "@entities/userItem/functions/createCurrentUserItemFilter"
 import { UserItemRepository } from "@entities/userItem/services/userItemRepository"
 import { EUserItemStatus } from "@entities/userItem/schemas/EUserItemStatus"
 import type { ItemAttempt } from "@entities/userItem/schemas/itemAttempt.schema"
@@ -29,7 +30,6 @@ import { isUndefined } from "@shared/functions/checks/isUndefined"
 import { requestContext } from "@shared/functions/context/requestContext"
 
 import type { CreateUserItemBodyDto } from "../dto/createUserItem.body"
-import type { CreateExclusionBodyDto } from "../dto/createExclusion.body"
 import type { ItemUserResponseDto } from "../dto/itemUser.response"
 import type { UserItemResponseDto } from "../dto/userItem.response"
 import type { ICreateAttemptProps } from "../types/ICreateAttemptProps"
@@ -66,42 +66,29 @@ class UserItemService {
     }
 
     const userItem = await this.userItemRepository.read.findOne(
-      { user: userId, item: itemId, ...this.createCurrentEntryFilter() },
+      { user: userId, item: itemId, ...createCurrentUserItemFilter() },
       { _id: 1, status: 1, rating: 1, isFavorite: 1, note: 1, attempts: 1 },
     )
 
+    if (isNil(userItem)) {
+      return { entry: null }
+    }
+
+    const { attempts, ...entry } = this.mapEntry(userItem)
+
     return {
-      entry: isNil(userItem)
-        ? null
-        : {
-            userItemId: userItem._id.toHexString(),
-            ...this.mapEntry(userItem),
-          },
+      entry: {
+        userItemId: userItem._id.toHexString(),
+        ...entry,
+        attempts: attempts.map(({ id, ...attempt }) => ({
+          attemptId: id,
+          ...attempt,
+        })),
+      },
     }
   }
 
   async create(accessToken: unknown, body: CreateUserItemBodyDto) {
-    return this.createWithStatus(accessToken, body)
-  }
-
-  async skip(accessToken: unknown, body: CreateExclusionBodyDto) {
-    return this.createWithStatus(accessToken, {
-      ...body,
-      status: EUserItemStatus.SKIPPED,
-    })
-  }
-
-  async block(accessToken: unknown, body: CreateExclusionBodyDto) {
-    return this.createWithStatus(accessToken, {
-      ...body,
-      status: EUserItemStatus.BLOCKED,
-    })
-  }
-
-  private async createWithStatus(
-    accessToken: unknown,
-    body: CreateUserItemBodyDto,
-  ) {
     const userId = await this.authenticate(accessToken)
     const itemId = new Types.ObjectId(body.itemId)
     const isAvailable = await this.itemRepository.read.checkIsExists({
@@ -174,15 +161,13 @@ class UserItemService {
 
   async update(accessToken: unknown, props: IUpdateUserItemProps) {
     const { body, id } = props
-    const { isCompletedAndUnratedRequired, ...changes } = body
 
-    this.requireChanges(changes)
+    this.requireChanges(body)
 
     return this.mutate(accessToken, {
       id,
-      isCompletedAndUnratedRequired,
       mutate: async (userItem, session) => {
-        const { status, rating, isFavorite, note } = changes
+        const { status, rating, isFavorite, note } = body
 
         if (status === EUserItemStatus.COMPLETED) {
           await this.validateCompletion({
@@ -337,7 +322,7 @@ class UserItemService {
   }
 
   private async mutate(accessToken: unknown, props: IMutateUserItemProps) {
-    const { id, mutate, isCompletedAndUnratedRequired = false } = props
+    const { id, mutate } = props
 
     const userId = await this.authenticate(accessToken)
 
@@ -345,7 +330,7 @@ class UserItemService {
       const filter = {
         _id: id,
         user: userId,
-        ...this.createCurrentEntryFilter(),
+        ...createCurrentUserItemFilter(),
       }
       const userItem = await this.userItemRepository.read.findOne(
         filter,
@@ -355,14 +340,6 @@ class UserItemService {
 
       if (isNil(userItem)) {
         throw new NotFoundException(DICTIONARY.userItem.notFound)
-      }
-
-      if (
-        isCompletedAndUnratedRequired &&
-        (userItem.status !== EUserItemStatus.COMPLETED ||
-          !isNil(userItem.rating))
-      ) {
-        throw new ConflictException(DICTIONARY.userItem.ratingCandidateConflict)
       }
 
       const before = userItem.toObject()
@@ -391,9 +368,7 @@ class UserItemService {
       }
 
       const updated = await this.userItemRepository.write.updateByFilter(
-        isCompletedAndUnratedRequired
-          ? { ...filter, status: EUserItemStatus.COMPLETED, rating: null }
-          : filter,
+        filter,
         {
           $set: {
             status: userItem.status,
@@ -408,12 +383,6 @@ class UserItemService {
       )
 
       if (isNil(updated)) {
-        if (isCompletedAndUnratedRequired) {
-          throw new ConflictException(
-            DICTIONARY.userItem.ratingCandidateConflict,
-          )
-        }
-
         throw new NotFoundException(DICTIONARY.userItem.notFound)
       }
 
@@ -426,15 +395,6 @@ class UserItemService {
     })
 
     return result
-  }
-
-  private createCurrentEntryFilter() {
-    return {
-      $or: [
-        { status: { $ne: EUserItemStatus.SKIPPED } },
-        { expiresAt: { $gt: new Date() } },
-      ],
-    }
   }
 
   private async runMutation<TResult>(

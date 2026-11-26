@@ -5,7 +5,7 @@ import { ETagGroup } from "@entities/tag/schemas/ETagGroup"
 
 class TagResponseDto {
   @ApiProperty({ type: String })
-  id: string
+  tagId: string
 
   @ApiProperty({ type: String })
   key: string

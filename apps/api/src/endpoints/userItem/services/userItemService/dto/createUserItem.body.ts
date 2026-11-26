@@ -1,13 +1,17 @@
 import { REGEX } from "@shared/static/REGEX"
 import { ApiProperty } from "@nestjs/swagger"
-import { IsMongoId } from "class-validator"
+import { IsEnum, IsMongoId } from "class-validator"
 
-import { StatusBodyDto } from "./status.body"
+import { EUserItemStatus } from "@entities/userItem/schemas/EUserItemStatus"
 
-class CreateUserItemBodyDto extends StatusBodyDto {
+class CreateUserItemBodyDto {
   @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
   @IsMongoId()
   itemId: string
+
+  @ApiProperty({ enum: EUserItemStatus })
+  @IsEnum(EUserItemStatus)
+  status: EUserItemStatus
 }
 
 export { CreateUserItemBodyDto }

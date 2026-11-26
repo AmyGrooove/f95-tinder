@@ -26,7 +26,7 @@ class CollectionGroupItemResponseDto extends PickType(
   @ApiProperty({
     type: Number,
     nullable: true,
-    description: SWAGGER_DICTIONARY.collection.itemsRatingAverage,
+    description: SWAGGER_DICTIONARY.item.rating,
   })
   ratingAverage: number | null
 

@@ -9,7 +9,7 @@ const createLibraryItemStatsLookup = (): PipelineStage.Lookup => {
       localField: "item",
       foreignField: "item",
       pipeline: AggregationBuilder.forLookup()
-        .project({ _id: 0, ratingAverage: 1 })
+        .project({ _id: 0, ratingAverage: 1, ratingsCount: 1 })
         .build(),
       as: "stats",
     },

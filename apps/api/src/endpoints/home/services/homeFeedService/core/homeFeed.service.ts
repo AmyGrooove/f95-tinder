@@ -1,9 +1,12 @@
 import { randomInt } from "node:crypto"
 import { Injectable } from "@nestjs/common"
 
+import { resolveMediaUrl } from "@endpoints/shared/functions/resolveMediaUrl"
 import { CollectionRepository } from "@entities/collection/services/collectionRepository"
 import { FactRepository } from "@entities/fact/services/factRepository"
+import { UserRepository } from "@entities/user/services/userRepository"
 import { CacheService } from "@infrastructure/cache/services/cacheService"
+import { StorageService } from "@infrastructure/storage/services/storageService"
 import { isNil } from "@shared/functions/checks/isNil"
 
 import { HOME_FEED_SCHEDULE } from "../../../static/HOME_FEED_SCHEDULE"
@@ -29,9 +32,76 @@ class HomeFeedService {
     private readonly cacheService: CacheService,
     private readonly factRepository: FactRepository,
     private readonly collectionRepository: CollectionRepository,
+    private readonly userRepository: UserRepository,
+    private readonly storageService: StorageService,
   ) {}
 
   async getFeed(): Promise<HomeFeedResponseDto> {
+    const { date, blocks } = await this.getOrCreateDailySelection()
+    const factIds = blocks
+      .filter(({ type }) => type === FACT)
+      .map(({ id }) => id)
+    const facts =
+      factIds.length > 0
+        ? await this.factRepository.read.findMany(
+            { _id: { $in: factIds } },
+            { _id: 1, text: 1, author: 1 },
+          )
+        : []
+    const factsById = new Map(
+      facts.map((fact) => [fact._id.toHexString(), fact]),
+    )
+    const authorIds = new Set<string>()
+    for (const { author } of facts) {
+      if (!isNil(author)) {
+        authorIds.add(author.toHexString())
+      }
+    }
+
+    const users =
+      authorIds.size > 0
+        ? await this.userRepository.read.findMany(
+            { _id: { $in: [...authorIds] } },
+            { _id: 1, displayName: 1, avatar: 1 },
+          )
+        : []
+    const usersById = new Map(
+      users.map((user) => [user._id.toHexString(), user]),
+    )
+
+    const responseBlocks: HomeFeedResponseDto["blocks"] = []
+    for (const { type, id } of blocks) {
+      if (type === COLLECTION) {
+        responseBlocks.push({ type, collectionId: id })
+        continue
+      }
+
+      const fact = factsById.get(id)
+      if (isNil(fact)) {
+        continue
+      }
+
+      const authorId = fact.author?.toHexString()
+      const user = isNil(authorId) ? undefined : usersById.get(authorId)
+      responseBlocks.push({
+        type,
+        factId: id,
+        text: { ru: fact.text.ru ?? null, en: fact.text.en ?? null },
+        author: isNil(user)
+          ? null
+          : {
+              userId: user._id.toHexString(),
+              displayName: user.displayName,
+              avatarUrl:
+                resolveMediaUrl(user.avatar, this.storageService) ?? null,
+            },
+      })
+    }
+
+    return { dailyFeedDate: date, blocks: responseBlocks }
+  }
+
+  async getOrCreateDailySelection() {
     const date = this.getFeedDate()
     const key = `home:feed:v2:${date}`
     const existing = await this.cacheService.get<IHomeFeedBlock[]>(key)

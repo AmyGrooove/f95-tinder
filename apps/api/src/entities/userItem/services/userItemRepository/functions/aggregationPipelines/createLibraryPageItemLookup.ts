@@ -11,6 +11,9 @@ const createLibraryPageItemLookup = (
     title: 1,
     media: 1,
     "movie.duration": 1,
+    "series.episodeCount": 1,
+    "game.mainStoryDuration": 1,
+    "game.fullCompletionDuration": 1,
   },
 ): PipelineStage.Lookup => {
   return {

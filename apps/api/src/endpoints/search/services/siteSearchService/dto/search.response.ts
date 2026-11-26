@@ -1,21 +1,33 @@
-import { ApiProperty, PickType } from "@nestjs/swagger"
+import {
+  ApiExtraModels,
+  ApiProperty,
+  getSchemaPath,
+  PickType,
+} from "@nestjs/swagger"
 
 import { EItemType } from "@entities/item/schemas/EItemType"
 import { ECollectionType } from "@entities/collection/schemas/ECollectionType"
 import { LanguageTextResponseDto } from "@entities/shared/dto/response/languageText.response"
-import { MediaResponseDto } from "@entities/shared/dto/response/media.response"
-import { EMediaType } from "@entities/shared/schemas/EMediaType"
-import { USER_ITEM_LIBRARY_STATUSES } from "@entities/userItem/static/USER_ITEM_LIBRARY_STATUSES"
+import { EUserItemStatus } from "@entities/userItem/schemas/EUserItemStatus"
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 
-class SearchItemPosterResponseDto extends MediaResponseDto {
-  @ApiProperty({ enum: [EMediaType.POSTER] })
-  override type: EMediaType.POSTER = EMediaType.POSTER
+class SearchItemViewerResponseDto {
+  @ApiProperty({ enum: EUserItemStatus })
+  status: EUserItemStatus
+
+  @ApiProperty({
+    oneOf: [{ type: "integer", minimum: 1, maximum: 10 }, { type: "null" }],
+  })
+  rating: number | null
+
+  @ApiProperty({ type: Boolean })
+  isFavorite: boolean
 }
 
+@ApiExtraModels(SearchItemViewerResponseDto)
 class SearchItemResponseDto {
   @ApiProperty({ type: String })
-  id: string
+  itemId: string
 
   @ApiProperty({ enum: EItemType })
   type: EItemType
@@ -23,38 +35,35 @@ class SearchItemResponseDto {
   @ApiProperty({ type: LanguageTextResponseDto })
   title: LanguageTextResponseDto
 
-  @ApiProperty({ type: [SearchItemPosterResponseDto] })
-  media: SearchItemPosterResponseDto[]
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: SWAGGER_DICTIONARY.item.posterUrl,
+  })
+  posterUrl: string | null
 
   @ApiProperty({
     type: Number,
     minimum: 1,
     maximum: 10,
     nullable: true,
-    description: SWAGGER_DICTIONARY.search.rating,
+    description: SWAGGER_DICTIONARY.item.rating,
   })
   rating: number | null
 
   @ApiProperty({
-    type: "integer",
-    minimum: 1,
-    maximum: 10,
-    nullable: true,
-    description: SWAGGER_DICTIONARY.search.userRating,
+    oneOf: [
+      { $ref: getSchemaPath(SearchItemViewerResponseDto) },
+      { type: "null" },
+    ],
+    description: SWAGGER_DICTIONARY.search.viewer,
   })
-  userRating: number | null
-
-  @ApiProperty({
-    enum: [...USER_ITEM_LIBRARY_STATUSES],
-    nullable: true,
-    description: SWAGGER_DICTIONARY.search.userStatus,
-  })
-  userStatus: (typeof USER_ITEM_LIBRARY_STATUSES)[number] | null
+  viewer: SearchItemViewerResponseDto | null
 }
 
 class SearchUserResponseDto {
   @ApiProperty({ type: String })
-  id: string
+  userId: string
 
   @ApiProperty({ type: String })
   username: string
@@ -68,15 +77,12 @@ class SearchUserResponseDto {
 
 class SearchCollectionAuthorResponseDto extends PickType(
   SearchUserResponseDto,
-  ["id", "displayName"],
-) {
-  @ApiProperty({ type: String, nullable: true })
-  avatar: string | null
-}
+  ["userId", "displayName", "avatarUrl"],
+) {}
 
 class SearchCollectionResponseDto {
   @ApiProperty({ type: String })
-  id: string
+  collectionId: string
 
   @ApiProperty({ enum: ECollectionType })
   type: ECollectionType
@@ -84,8 +90,12 @@ class SearchCollectionResponseDto {
   @ApiProperty({ type: LanguageTextResponseDto })
   title: LanguageTextResponseDto
 
-  @ApiProperty({ type: [MediaResponseDto] })
-  media: MediaResponseDto[]
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: SWAGGER_DICTIONARY.item.posterUrl,
+  })
+  posterUrl: string | null
 
   @ApiProperty({ type: SearchCollectionAuthorResponseDto, nullable: true })
   author: SearchCollectionAuthorResponseDto | null

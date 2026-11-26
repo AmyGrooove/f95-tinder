@@ -25,23 +25,29 @@ class ItemMediaResponseDto extends OmitType(MediaResponseDto, ["language"]) {
   language: string | null
 }
 
-class RelatedItemResponseDto {
+class ItemSummaryResponseDto {
   @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
-  id: string
+  itemId: string
 
   @ApiProperty({ enum: EItemType })
   type: EItemType
 
   @ApiProperty({ type: ItemLanguageTextResponseDto })
   title: ItemLanguageTextResponseDto
+}
 
-  @ApiProperty({ type: [ItemMediaResponseDto] })
-  media: ItemMediaResponseDto[]
+class RelatedItemResponseDto extends ItemSummaryResponseDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: SWAGGER_DICTIONARY.item.posterUrl,
+  })
+  posterUrl: string | null
 }
 
 class ItemTagResponseDto {
   @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
-  id: string
+  tagId: string
 
   @ApiProperty({ type: String })
   key: string
@@ -60,7 +66,7 @@ class ItemTagResponseDto {
 
 class ItemRelationRoleResponseDto {
   @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
-  id: string
+  roleId: string
 
   @ApiProperty({ type: String })
   key: string
@@ -137,6 +143,7 @@ class ItemStatusCountsResponseDto {
 class ItemStatsResponseDto {
   @ApiProperty({
     oneOf: [{ type: "number", minimum: 1, maximum: 10 }, { type: "null" }],
+    description: SWAGGER_DICTIONARY.item.rating,
   })
   ratingAverage: number | null
 
@@ -155,7 +162,10 @@ class ItemStatsResponseDto {
   ItemSeriesResponseDto,
   ItemGameResponseDto,
 )
-class ItemResponseDto extends RelatedItemResponseDto {
+class ItemResponseDto extends ItemSummaryResponseDto {
+  @ApiProperty({ type: [ItemMediaResponseDto] })
+  media: ItemMediaResponseDto[]
+
   @ApiProperty({ type: ItemLanguageTextResponseDto })
   description: ItemLanguageTextResponseDto
 

@@ -78,8 +78,6 @@ const DICTIONARY = {
     seasonReleaseNotFinished:
       "Нельзя отметить полный просмотр сезона, выпуск которого ещё не завершён",
     emptyUpdate: "Укажите хотя бы одно поле для изменения",
-    ratingCandidateConflict:
-      "У записи уже есть оценка или её статус не «Завершено»",
     invalidDates: "Дата завершения не может предшествовать дате начала",
   },
   userActivity: {

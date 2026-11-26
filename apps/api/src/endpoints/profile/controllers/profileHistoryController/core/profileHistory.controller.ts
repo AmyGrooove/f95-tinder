@@ -1,14 +1,13 @@
 import {
   Body,
   Controller,
-  Cookies,
   Header,
   HttpCode,
   Param,
   QueryMethod,
   UseInterceptors,
 } from "@nestjs/common"
-import { ApiBody, ApiConsumes, ApiCookieAuth, ApiParam } from "@nestjs/swagger"
+import { ApiBody, ApiConsumes, ApiParam } from "@nestjs/swagger"
 import { Types } from "mongoose"
 
 import {
@@ -35,7 +34,6 @@ const {
   user,
 } = SWAGGER_DICTIONARY
 
-@ApiCookieAuth("accessCookie")
 @Controller("profile/:userId")
 class ProfileHistoryController {
   constructor(private readonly profileHistoryService: ProfileHistoryService) {}
@@ -76,9 +74,9 @@ class ProfileHistoryController {
           value: {
             items: [
               {
-                id: "507f1f77bcf86cd799439011",
+                eventId: "507f1f77bcf86cd799439011",
                 itemId: "507f1f77bcf86cd799439012",
-                item: { title: { ru: "Орбита", en: "Orbit" }, poster: null },
+                item: { title: { ru: "Орбита", en: "Orbit" }, posterUrl: null },
                 createdAt: "2026-11-26T12:00:00Z",
                 type: "statusChanged",
                 status: "completed",
@@ -93,7 +91,6 @@ class ProfileHistoryController {
       SWAGGER_REQUEST_ERRORS.bodyTooLarge,
       SWAGGER_REQUEST_ERRORS.unsupportedMediaType,
       { status: 400, description: common.invalidRequest },
-      { status: 401, description: common.unauthorized },
       { status: 403, description: common.csrfFailed },
       {
         status: 404,
@@ -110,12 +107,10 @@ class ProfileHistoryController {
     ],
   })
   readPage(
-    @Cookies("__Host-accessToken") accessToken: unknown,
     @Param("userId", MongoObjectIdHandler) profileUserId: Types.ObjectId,
     @Body() body: ProfileHistoryBodyDto,
   ) {
     return this.profileHistoryService.readPage({
-      accessToken,
       profileUserId,
       body,
     })

@@ -1,11 +1,6 @@
-import {
-  Injectable,
-  NotFoundException,
-  UnauthorizedException,
-} from "@nestjs/common"
+import { Injectable, NotFoundException } from "@nestjs/common"
 import { Types } from "mongoose"
 
-import { AuthService } from "@endpoints/auth/services/authService"
 import { mapMediaSources } from "@endpoints/shared/functions/mapMediaSources"
 import { ItemRepository } from "@entities/item/services/itemRepository"
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
@@ -20,7 +15,6 @@ import { isInt } from "@shared/functions/checks/isInt"
 import { isNil } from "@shared/functions/checks/isNil"
 import { isString } from "@shared/functions/checks/isString"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
-import { requestContext } from "@shared/functions/context/requestContext"
 import { REGEX } from "@shared/static/REGEX"
 
 import type { ProfileHistoryBodyDto } from "../dto/profileHistory.body"
@@ -28,7 +22,6 @@ import { EProfileHistoryEvent } from "../dto/profileHistory.response"
 import type { ProfileHistoryResponseDto } from "../dto/profileHistory.response"
 
 interface IReadProfileHistoryProps {
-  accessToken: unknown
   profileUserId: Types.ObjectId
   body: ProfileHistoryBodyDto
 }
@@ -36,7 +29,6 @@ interface IReadProfileHistoryProps {
 @Injectable()
 class ProfileHistoryService {
   constructor(
-    private readonly authService: AuthService,
     private readonly userRepository: UserRepository,
     private readonly cursorService: CursorService,
     private readonly itemRepository: ItemRepository,
@@ -45,31 +37,16 @@ class ProfileHistoryService {
   ) {}
 
   async readPage({
-    accessToken,
     profileUserId,
     body: { cursor, limit = 20 },
   }: IReadProfileHistoryProps): Promise<ProfileHistoryResponseDto> {
-    const payload = await this.authService.verifyAccessToken(accessToken)
-    const [session, viewer] = await Promise.all([
-      this.authService.getSession(payload),
-      this.userRepository.read.findById(payload.sub, { _id: 1 }),
-    ])
-
-    if (isNil(session) || isNil(viewer)) {
-      throw new UnauthorizedException(DICTIONARY.auth.unauthorized)
-    }
-
-    requestContext.set("userId", viewer._id.toHexString())
-
     const profileId = profileUserId.toHexString()
-    if (!profileUserId.equals(viewer._id)) {
-      const profile = await this.userRepository.read.findById(profileId, {
-        _id: 1,
-      })
+    const profile = await this.userRepository.read.findById(profileId, {
+      _id: 1,
+    })
 
-      if (isNil(profile)) {
-        throw new NotFoundException(DICTIONARY.user.library.notFound)
-      }
+    if (isNil(profile)) {
+      throw new NotFoundException(DICTIONARY.user.library.notFound)
     }
 
     const scope = ["accountLibraryHistory", profileId, limit]
@@ -97,7 +74,7 @@ class ProfileHistoryService {
           _id.toHexString(),
           {
             title: { ru: title?.ru ?? null, en: title?.en ?? null },
-            poster: poster ?? null,
+            posterUrl: poster?.src ?? null,
           },
         ]
       }),
@@ -108,7 +85,7 @@ class ProfileHistoryService {
         const itemId = eventPayload.item.toHexString()
 
         const event = {
-          id: _id.toHexString(),
+          eventId: _id.toHexString(),
           itemId,
           item: cardsById.get(itemId) ?? null,
           createdAt: createdAt.toISOString(),

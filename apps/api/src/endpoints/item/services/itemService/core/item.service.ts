@@ -5,12 +5,15 @@ import { mapMediaSources } from "@endpoints/shared/functions/mapMediaSources"
 import type { Item } from "@entities/item/schemas/item.schema"
 import { ItemRepository } from "@entities/item/services/itemRepository"
 import { ItemRelationRepository } from "@entities/itemRelation/services/itemRelationRepository"
+import { calculateItemRatingScore } from "@entities/itemStats/functions/calculateItemRatingScore"
 import { ItemStatsRepository } from "@entities/itemStats/services/itemStatsRepository"
 import { RelationRepository } from "@entities/relation/services/relationRepository"
+import { EMediaType } from "@entities/shared/schemas/EMediaType"
 import type { LanguageText } from "@entities/shared/schemas/languageText.schema"
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
 import { TagRepository } from "@entities/tag/services/tagRepository"
 import { TagItemRepository } from "@entities/tagItem/services/tagItemRepository"
+import { SiteRatingsStatsRepository } from "@entities/siteStats/services/siteRatingsStatsRepository"
 import { StorageService } from "@infrastructure/storage/services/storageService"
 import { isNil } from "@shared/functions/checks/isNil"
 
@@ -21,14 +24,10 @@ const mapLanguageText = (text: LanguageText | null | undefined) => ({
   en: text?.en ?? null,
 })
 
-const mapItemSummary = (
-  item: Pick<Item, "_id" | "type" | "title" | "media">,
-  storageService: StorageService,
-) => ({
-  id: item._id.toHexString(),
+const mapItemSummary = (item: Pick<Item, "_id" | "type" | "title">) => ({
+  itemId: item._id.toHexString(),
   type: item.type,
   title: mapLanguageText(item.title),
-  media: mapMediaSources(item.media ?? [], storageService),
 })
 
 @Injectable()
@@ -41,6 +40,7 @@ class ItemService {
     private readonly relationRepository: RelationRepository,
     private readonly itemStatsRepository: ItemStatsRepository,
     private readonly storageService: StorageService,
+    private readonly siteRatingsStatsRepository: SiteRatingsStatsRepository,
   ) {}
 
   async getById(id: Types.ObjectId): Promise<ItemResponseDto> {
@@ -74,7 +74,8 @@ class ItemService {
     const { movie, series, game } = item
 
     return {
-      ...mapItemSummary(item, this.storageService),
+      ...mapItemSummary(item),
+      media: mapMediaSources(item.media ?? [], this.storageService),
       description: mapLanguageText(item.description),
       aliases: item.aliases ?? [],
       tags,
@@ -105,22 +106,29 @@ class ItemService {
   private async readStats(
     id: Types.ObjectId,
   ): Promise<ItemResponseDto["stats"]> {
-    const stats = await this.itemStatsRepository.read.findOne(
-      { item: id },
-      {
-        _id: 0,
-        ratingAverage: 1,
-        ratingsCount: 1,
-        favoritesCount: 1,
-        statusCounts: 1,
-      },
-      { lean: true },
-    )
+    const [stats, siteRatingAverage] = await Promise.all([
+      this.itemStatsRepository.read.findOne(
+        { item: id },
+        {
+          _id: 0,
+          ratingAverage: 1,
+          ratingsCount: 1,
+          favoritesCount: 1,
+          statusCounts: 1,
+        },
+        { lean: true },
+      ),
+      this.siteRatingsStatsRepository.readAverage(),
+    ])
     const ratingsCount = stats?.ratingsCount ?? 0
     const statusCounts = stats?.statusCounts
 
     return {
-      ratingAverage: ratingsCount > 0 ? (stats?.ratingAverage ?? null) : null,
+      ratingAverage: calculateItemRatingScore({
+        ratingAverage: stats?.ratingAverage ?? null,
+        ratingsCount,
+        siteRatingAverage,
+      }),
       ratingsCount,
       favoritesCount: stats?.favoritesCount ?? 0,
       statusCounts: {
@@ -168,7 +176,7 @@ class ItemService {
         ? []
         : [
             {
-              id: tag._id.toHexString(),
+              tagId: tag._id.toHexString(),
               key: tag.key,
               group: tag.group ?? null,
               name: mapLanguageText(tag.name),
@@ -241,11 +249,19 @@ class ItemService {
         return []
       }
 
+      const posters = (item.media ?? []).filter(
+        ({ type }) => type === EMediaType.POSTER,
+      )
+
       return [
         {
-          item: mapItemSummary(item, this.storageService),
+          item: {
+            ...mapItemSummary(item),
+            posterUrl:
+              mapMediaSources(posters, this.storageService)[0]?.src ?? null,
+          },
           role: {
-            id: role._id.toHexString(),
+            roleId: role._id.toHexString(),
             key: role.key,
             name: {
               ru: roleNameOverride?.ru ?? role.name?.ru ?? null,

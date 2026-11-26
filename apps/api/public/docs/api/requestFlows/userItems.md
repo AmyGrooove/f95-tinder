@@ -2,7 +2,7 @@
 
 [← Все эндпоинты](../endpoints.md) · [Контракт библиотеки](../contracts/librarySpec.md) · [Обозначения](readme.md)
 
-Семь операций под `/userItems` проверяют access-cookie, активную UserSession и существующий User. Для них `:id` — **ID UserItem**, а `itemId` в создании — ID произведения Item. JSON передаётся с `Content-Type: application/json`; неизвестные поля запрещены. Общие ошибки: 400 — DTO/формат ObjectId; 401 — доступ к `/userItems`; 403 — CSRF; 429 — throttling. Успешные ответы содержат `Cache-Control: no-store`.
+Пять операций под `/userItems` проверяют access-cookie, активную UserSession и существующий User. Для них `:id` — **ID UserItem**, а `itemId` в создании — ID произведения Item. JSON передаётся с `Content-Type: application/json`; неизвестные поля запрещены. Общие ошибки: 400 — DTO/формат ObjectId; 401 — доступ к `/userItems`; 403 — CSRF; 429 — throttling. Успешные ответы содержат `Cache-Control: no-store`.
 
 Изменения UserItem и его статистики выполняются одной MongoDB-транзакцией. После коммита изменения для [истории профиля](profile.md#profile-history) объединяются в Redis и записываются в `UserActivity` после пяти минут без изменений. ItemStats получает только ненулевые дельты оценок, избранного, завершённых попыток и обычных библиотечных статусов. SiteStats (тип SiteRatingsStats) обновляется только при изменении суммы или числа оценок. HTTP ждёт завершения транзакции.
 
@@ -12,7 +12,7 @@
 
 ## GET /users/:id
 
-Публичный профиль по ObjectId пользователя с датой регистрации и сводкой библиотеки. Запрос доступен без cookie.
+Публичный профиль по ObjectId пользователя с датой регистрации и сводкой библиотеки. В ответе ObjectId пользователя передаётся в поле `userId`. Запрос доступен без cookie.
 
 ```mermaid
 flowchart TD
@@ -43,17 +43,26 @@ flowchart TD
     B --> C[("Найти User")]:::data
     C --> D{"Владелец существует?"}:::action
     D -->|Нет| E(["404 — пользователь не найден"]):::http
-    D -->|Да| F["Проверить cookie и при совпадении владельца прочитать активную UserSession"]:::action
+    D -->|Да| F["Проверить access-cookie и активную сессию зрителя"]:::action
     F --> G{"Запрошен фильтр по отсутствию оценки без сессии владельца?"}:::action
     G -->|Да| J(["403 — фильтр доступен владельцу"]):::http
     G -->|Нет| K["Проверить курсор выбранного режима"]:::action
     K --> H[("Отобрать записи и продолжить страницу UserItem с Item и ItemStats")]:::data
-    H --> I(["200 — карточки и следующий курсор"]):::http
+    H --> L{"Зритель с действующей сессией открыл чужую непустую страницу?"}:::action
+    L -->|Да| M[("Прочитать актуальные UserItem зрителя для Item страницы")]:::data
+    M --> P{"Есть карточки на странице?"}:::action
+    L -->|Нет| P
+    P -->|Да| R[("Прочитать текущее среднее сайта")]:::data
+    R --> N["Вычислить рейтинг и сгруппировать метаданные Item"]:::action
+    N --> I(["200 — карточки и следующий курсор"]):::http
+    P -->|Нет| I
 ```
 
-Публично `progress` и `userItemId` равны `null`. Владелец с действующей сессией получает ID записи и значение прогресса последней попытки, если оно задано. В обоих представлениях `movieDuration` содержит длительность фильма в минутах при наличии данных. Пустая страница — `200 {"items":[],"nextCursor":null}`. Страницы отражают текущие данные. Запрос не меняет БД и не запускает фоновые задачи.
+В каждой карточке `itemId` содержит ID произведения, `userItemId` — ID записи владельца, `progress` — краткий прогресс его последней попытки или `null`. `posterUrl` содержит URL первого доступного постера или `null`. Поле `ratingAverage` вычисляется по [формуле общего рейтинга](../readme.md#item-rating). Сервер возвращает длительность фильма в `movie.duration`, общее число серий в `series.episodeCount`, оценки длительности игры в `game.mainStoryDuration` и `game.fullCompletionDuration`. Все длительности указаны в минутах. Если для группы нет данных, она равна `null`. Для игры с одной известной оценкой ответ может содержать `"game": {"mainStoryDuration": 480, "fullCompletionDuration": null}`.
 
-Для «Оценки» передай `{"isUnrated":true,"statuses":{"anyOf":["completed"]}}`. MongoDB отбирает записи с пустой или отсутствующей оценкой до ограничения страницы. Курсор продолжает после `createdAt` последней карточки по убыванию и ID UserItem по возрастанию при равенстве дат.
+При просмотре чужой библиотеки с действующей сессией сервер одним запросом читает актуальные записи зрителя только для возвращаемых Item. Для карточки с такой записью `viewer` содержит её статус, оценку и признак избранного. В остальных случаях `viewer: null`. Пустая страница — `200 {"items":[],"nextCursor":null}`. Страницы отражают текущие данные. Запрос не меняет БД и не запускает фоновые задачи.
+
+Для «Оценки» передай `{"isUnrated":true,"statuses":{"anyOf":["completed"]}}`. Для следующей страницы добавь `cursor` из `nextCursor` и повтори остальные параметры. В обоих запросах опусти `sort`. MongoDB отбирает записи с пустой или отсутствующей оценкой до ограничения страницы. Курсор продолжает после `createdAt` последней карточки по убыванию и ID UserItem по возрастанию при равенстве дат.
 
 **Технические подробности.** [Контракт](../contracts/librarySpec.md#публичный-список-библиотеки) · [UserReadController](../../../../src/endpoints/user/controllers/userReadController/core/userRead.controller.ts) · [UserLibraryService](../../../../src/endpoints/user/services/userLibraryService/core/userLibrary.service.ts) · [UserItemRepository](../../../../src/entities/userItem/services/userItemRepository/core/userItem.repository.ts)
 
@@ -61,82 +70,36 @@ flowchart TD
 
 ## POST /userItems
 
-Добавить произведение в библиотеку с обычным статусом. **Пример:** `POST /userItems`, `{"itemId":"507f1f77bcf86cd799439011","status":"planned"}`, access cookie. **Ответ:** 204 без тела.
+Создать личную запись произведения с одним из семи статусов: `planned`, `inProgress`, `onHold`, `completed`, `dropped`, `skipped`, `blocked`. Для временного пропуска на 90 суток отправь `{"itemId":"507f1f77bcf86cd799439011","status":"skipped"}` и access-cookie. Для бессрочного исключения передай `blocked`, для добавления в планы — `planned`. Успешный ответ — 204 без тела.
 
 ```mermaid
 flowchart TD
-    accTitle: Добавление произведения в библиотеку
+    accTitle: Создание личной записи произведения
     accDescr: Проверить доступ и Item, сохранить UserItem и статистику в транзакции, затем передать изменение в Redis
     A(["POST /userItems"]):::http --> B["Проверить доступ, Item и допустимость завершения"]:::action
     subgraph TX["Транзакция MongoDB"]
-        C[("Удалить прежний истёкший skipped; создать UserItem")]:::data
+        C[("Удалить истёкший skipped и создать UserItem со сроком или попыткой по статусу")]:::data
         C --> V>"Опубликовать изменение UserItem"]:::event
-        V --> D[("Применить дельты ItemStats и SiteStats")]:::data
+        V --> D[("Обновить ItemStats и SiteStats при наличии изменений")]:::data
     end
     B --> C
     D -->|Commit| H[("Передать изменение в Redis")]:::data
     H --> R(["204 — без тела"]):::http
 ```
 
-До транзакции проверяется неудалённый Item; для completed — ограничения завершения. Для inProgress/onHold/completed/dropped автоматически создаётся первая попытка; completed помечает её завершённой. Просроченный skipped той же пары user/item удаляется внутри транзакции; другая существующая запись не заменяется — 409 уникальности. Нет Item — 404; недопустимое завершение — 409. HTTP ждёт commit и попытку записи в Redis.
+Отсутствующий или удалённый Item даёт 404. Для `completed` до транзакции проверяется допустимость завершения, нарушение даёт 409. Для `inProgress`, `onHold`, `completed` и `dropped` автоматически создаётся первая попытка. При `completed` она сразу помечается завершённой.
 
-**Технические подробности:** UserItemController.create → UserItemService.create/createWithStatus/runMutation → UserItemRepository.write.deleteByFilter/create → UserItemEventsService.publishChanged. [Сервис](../../../../src/endpoints/userItem/services/userItemService/core/userItem.service.ts), [create DTO](../../../../src/endpoints/userItem/services/userItemService/dto/createUserItem.body.ts), [допустимые статусы создания](../../../../src/endpoints/userItem/services/userItemService/dto/status.body.ts).
+В транзакции сервер условно удаляет истёкший `skipped` той же пары пользователь/Item. Любая действующая запись пары даёт 409 и сохраняет прежние данные и срок. Для изменения действующей записи используется [PATCH /userItems/:id](#update). Новые исключения создаются без оценки, избранного, заметки и попыток. Только `skipped` получает `expiresAt` через 90 суток и попадает под TTL-очистку MongoDB.
 
-<a id="skip"></a>
+Создание публикует изменение UserItem внутри транзакции. У новых исключений нет вклада в ItemStats и SiteStats или записи о создании в UserActivity. HTTP ждёт подтверждения транзакции и попытки передать изменение в Redis.
 
-## POST /userItems/skip
-
-Отложить рекомендацию произведения на 90 дней. **Пример:** `POST /userItems/skip`, `{"itemId":"507f1f77bcf86cd799439011"}`, access cookie. **Ответ:** 204 без тела.
-
-```mermaid
-flowchart TD
-    accTitle: Пропуск произведения на 90 дней
-    accDescr: Проверить Item, транзакционно создать skipped вместо истёкшего пропуска
-    A(["POST /userItems/skip"]):::http --> B["Проверить доступ и неудалённый Item"]:::action
-    subgraph TX["Транзакция MongoDB"]
-        C[("Удалить истёкший skipped; создать новый UserItem на 90 дней")]:::data
-        C --> V>"Опубликовать изменение UserItem"]:::event
-        V --> D["Посчитать дельты статистики"]:::action
-    end
-    B --> C
-    D -->|Commit| H[("Учесть исключение в текущем окне Redis")]:::data
-    H --> R(["204 — без тела"]):::http
-```
-
-Создаётся новая запись без оценки, избранного, заметки и попыток. Свежий skipped/другая существующая запись пары user/item даёт 409, отсутствующий/удалённый Item — 404. Чистый skipped не вносит вклад в ItemStats/SiteStats, поэтому обработчик статистики пропускает запись агрегатов. MongoDB TTL позже физически удаляет просроченные skipped независимо от запроса. HTTP ждёт commit и попытку записи в Redis.
-
-**Технические подробности:** UserItemController.skip → UserItemService.skip/createWithStatus, общий путь создания выше. [Exclusion DTO](../../../../src/endpoints/userItem/services/userItemService/dto/createExclusion.body.ts), [TTL-индекс](../../../../src/entities/userItem/schemas/userItem.schema.ts), [срок](../../../../src/endpoints/userItem/services/userItemService/static/USER_ITEM_SKIP_DURATION_MS.ts).
-
-<a id="block"></a>
-
-## POST /userItems/block
-
-Бессрочно исключить произведение из рекомендаций. **Пример:** `POST /userItems/block`, `{"itemId":"507f1f77bcf86cd799439011"}`, access cookie. **Ответ:** 204 без тела.
-
-```mermaid
-flowchart TD
-    accTitle: Бессрочная блокировка произведения
-    accDescr: Проверить Item, сохранить blocked в транзакции и вернуть ответ после commit
-    A(["POST /userItems/block"]):::http --> B["Проверить доступ и неудалённый Item"]:::action
-    subgraph TX["Транзакция MongoDB"]
-        C[("Удалить истёкший skipped; создать blocked — UserItem")]:::data
-        C --> V>"Опубликовать изменение UserItem"]:::event
-        V --> D["Посчитать дельты статистики"]:::action
-    end
-    B --> C
-    D -->|Commit| H[("Учесть исключение в текущем окне Redis")]:::data
-    H --> R(["204 — без тела"]):::http
-```
-
-Создание blocked не заменяет действующую запись пары user/item: 409. Для изменения существующей записи нужен PATCH /userItems/:id. Нет доступного Item — 404. Чистый blocked не входит в обычные счётчики библиотеки и не несёт оценки/избранного, поэтому обработчик статистики пропускает запись агрегатов. TTL не применяется. HTTP ждёт commit и попытку записи в Redis. Само создание исключения не добавляет запись в UserActivity.
-
-**Технические подробности:** UserItemController.block → UserItemService.block/createWithStatus → те же репозитории, что в создании. [Контроллер](../../../../src/endpoints/userItem/controllers/userItemController/core/userItem.controller.ts), [сервис](../../../../src/endpoints/userItem/services/userItemService/core/userItem.service.ts), [статусы счётчиков](../../../../src/entities/userItem/static/USER_ITEM_LIBRARY_STATUSES.ts).
+**Технические подробности.** [Контроллер](../../../../src/endpoints/userItem/controllers/userItemController/core/userItem.controller.ts) · [Сервис](../../../../src/endpoints/userItem/services/userItemService/core/userItem.service.ts) · [DTO](../../../../src/endpoints/userItem/services/userItemService/dto/createUserItem.body.ts) · [TTL-индекс](../../../../src/entities/userItem/schemas/userItem.schema.ts)
 
 <a id="update"></a>
 
 ## PATCH /userItems/:id
 
-Изменить статус, оценку, избранное или заметку. Для «Оценки» отправь `PATCH /userItems/507f1f77bcf86cd799439012` с телом `{"rating":8,"isCompletedAndUnratedRequired":true}` и access-cookie. Успешный ответ — 204 без тела.
+Изменить статус, оценку, избранное или заметку. Для «Оценки» отправь `PATCH /userItems/507f1f77bcf86cd799439012` с телом `{"rating":8}` и access-cookie. Успешный ответ — 204 без тела.
 
 ```mermaid
 flowchart TD
@@ -145,23 +108,20 @@ flowchart TD
     A(["PATCH /userItems/:id"]):::http --> B["Проверить непустой запрос и доступ"]:::action
     subgraph TX["Транзакция MongoDB"]
         C[("Прочитать свою неистёкшую UserItem")]:::data
-        C -->|Запись найдена| K{"Включённое условие оценки выполнено?"}:::action
-        K -->|Да или флаг выключен| D["Проверить статус, попытки, Item и теги при необходимости"]:::action
-        D --> E[("Обновить UserItem с проверкой включённого условия")]:::data
+        C -->|Запись найдена| D["Проверить статус, попытки, Item и теги при необходимости"]:::action
+        D --> E[("Обновить свою неистёкшую UserItem")]:::data
         E -->|Сохранено| V>"Опубликовать изменение UserItem"]:::event
         V --> S[("Применить дельты ItemStats / SiteStats")]:::data
     end
     B --> C
     C -->|Нет записи| N(["404 — запись не найдена"]):::http
-    K -->|Нет| F(["409 — конфликт состояния"]):::http
-    E -->|Условие не выполнено| F
+    D -->|Нарушено правило статуса или завершения| F(["409 — конфликт состояния"]):::http
+    E -->|Нет записи| N
     S -->|Commit| H[("Обновить окно истории в Redis при изменении статуса, оценки или избранного")]:::data
     H --> R(["204 — без тела"]):::http
 ```
 
 rating — целое 1–10 или null для очистки; note допускает null. completed помечает последнюю попытку завершённой; переход в требующий попытку статус создаёт её, если попыток нет. skipped несовместим с оценкой/избранным/заметкой/попытками — 409. expiresAt обнуляется при выходе из skipped, при входе назначается 90 дней. Неверные даты/проценты/единицы попыток — 400; недопустимое завершение — 409. Отсутствующая, чужая или истёкшая skipped — одинаковый 404. Обработчик события применяет дельты в транзакции. HTTP ждёт commit и, если меняются статус, оценка или избранное, попытку записи в Redis.
-
-При `isCompletedAndUnratedRequired: true` обязательна целая оценка 1–10. Если запись уже получила оценку или её статус отличается от `completed`, возвращается 409 без записи оценки и дельт. После конфликта конкурентной записи повтор транзакции читает актуальное состояние.
 
 **Технические подробности:** UserItemController.update → UserItemService.update/mutate/changeStatus/validateUserItem/validateCompletion; UserItemRepository.read.findOne/write.updateByFilter фильтруют владельца и срок. [Сервис](../../../../src/endpoints/userItem/services/userItemService/core/userItem.service.ts), [DTO](../../../../src/endpoints/userItem/services/userItemService/dto/updateUserItem.body.ts).
 

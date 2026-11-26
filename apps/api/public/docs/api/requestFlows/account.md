@@ -8,7 +8,7 @@
 
 ## GET /account/whoami
 
-`GET /account/whoami` с access-cookie и без тела возвращает 200 с `user` (id, username, displayName, avatarUrl, email, role) и `session` (id, country, expiresAt в ISO 8601).
+`GET /account/whoami` с access-cookie и без тела возвращает 200 с `user` (`userId`, `username`, `displayName`, `avatarUrl`, `email`, `role`) и `session` (`sessionId`, `country`, `expiresAt` в ISO 8601).
 
 ```mermaid
 flowchart TD

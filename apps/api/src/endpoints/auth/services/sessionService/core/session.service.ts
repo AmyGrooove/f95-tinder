@@ -47,7 +47,7 @@ class SessionService {
 
     return sessions.map((session) => {
       return {
-        id: session._id.toHexString(),
+        sessionId: session._id.toHexString(),
         userAgent: session.userAgent,
         country: session.country,
         createdAt: session.createdAt.toISOString(),

@@ -39,10 +39,22 @@ class FactController {
       description: SWAGGER_DICTIONARY.fact.response,
       headers: SWAGGER_RESPONSE_HEADERS.noStore,
       examples: {
-        fact: {
+        withAuthor: {
+          summary: "Факт с автором",
+          value: {
+            factId: "507f1f77bcf86cd799439011",
+            text: { ru: "Факт о произведении", en: null },
+            author: {
+              userId: "507f1f77bcf86cd799439012",
+              displayName: "Анна",
+              avatarUrl: "https://cdn.example.com/avatars/anna.webp",
+            },
+          },
+        },
+        withoutAuthor: {
           summary: "Факт без указанного автора",
           value: {
-            id: "507f1f77bcf86cd799439011",
+            factId: "507f1f77bcf86cd799439011",
             text: { ru: "Факт о произведении", en: "A fact about the work" },
             author: null,
           },

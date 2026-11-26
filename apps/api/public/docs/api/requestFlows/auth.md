@@ -203,7 +203,7 @@ flowchart TD
 
 ## GET /auth/sessions
 
-Возвращает собственные действующие сессии. Требует access JWT, существующего User и текущую сессию среди активных. Пример: `GET /auth/sessions` с access-cookie → `200 [{"id":"507f1f77bcf86cd799439011","userAgent":null,"country":"unknown","createdAt":"2026-10-29T10:00:00.000Z","expiresAt":"2027-02-26T10:00:00.000Z","lastRefreshedAt":null,"isCurrent":true}]`.
+Возвращает собственные действующие сессии. Требует access JWT, существующего User и текущую сессию среди активных. Пример: `GET /auth/sessions` с access-cookie → `200 [{"sessionId":"507f1f77bcf86cd799439011","userAgent":null,"country":"unknown","createdAt":"2026-10-29T10:00:00.000Z","expiresAt":"2027-02-26T10:00:00.000Z","lastRefreshedAt":null,"isCurrent":true}]`.
 
 ```mermaid
 flowchart TD

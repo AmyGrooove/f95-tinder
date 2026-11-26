@@ -12,6 +12,7 @@ interface IItemCollectionCard extends Pick<
   item: Pick<Item, "_id" | "type" | "title" | "media">
 
   ratingAverage?: number | null
+  ratingsCount: number
   viewerItem?: Pick<UserItem, "status" | "rating"> & {
     progress: IBriefUserItemProgress | null
   }

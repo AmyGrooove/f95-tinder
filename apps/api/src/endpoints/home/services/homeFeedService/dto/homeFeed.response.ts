@@ -6,12 +6,43 @@ import { REGEX } from "@shared/static/REGEX"
 import { HOME_FEED_BLOCK_ORDER } from "../static/HOME_FEED_BLOCK_ORDER"
 import { EHomeFeedBlockType } from "../types/EHomeFeedBlockType"
 
+class HomeFeedFactTextResponseDto {
+  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
+  ru: string | null
+
+  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
+  en: string | null
+}
+
+class HomeFeedFactAuthorResponseDto {
+  @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
+  userId: string
+
+  @ApiProperty({ type: String })
+  displayName: string
+
+  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
+  avatarUrl: string | null
+}
+
+@ApiExtraModels(HomeFeedFactAuthorResponseDto)
 class HomeFeedFactResponseDto {
   @ApiProperty({ type: String, enum: [EHomeFeedBlockType.FACT] })
   type: EHomeFeedBlockType.FACT
 
   @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
-  id: string
+  factId: string
+
+  @ApiProperty({ type: HomeFeedFactTextResponseDto })
+  text: HomeFeedFactTextResponseDto
+
+  @ApiProperty({
+    oneOf: [
+      { $ref: getSchemaPath(HomeFeedFactAuthorResponseDto) },
+      { type: "null" },
+    ],
+  })
+  author: HomeFeedFactAuthorResponseDto | null
 }
 
 class HomeFeedCollectionResponseDto {
@@ -19,7 +50,7 @@ class HomeFeedCollectionResponseDto {
   type: EHomeFeedBlockType.COLLECTION
 
   @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
-  id: string
+  collectionId: string
 }
 
 @ApiExtraModels(HomeFeedFactResponseDto, HomeFeedCollectionResponseDto)
@@ -30,7 +61,7 @@ class HomeFeedResponseDto {
     pattern: REGEX.ISO_DATE.source,
     description: SWAGGER_DICTIONARY.home.feedDate,
   })
-  date: string
+  dailyFeedDate: string
 
   @ApiProperty({
     type: "array",

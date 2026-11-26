@@ -1,21 +1,38 @@
-import { ApiProperty } from "@nestjs/swagger"
+import { ApiExtraModels, ApiProperty, getSchemaPath } from "@nestjs/swagger"
 
-import { LanguageTextResponseDto } from "@entities/shared/dto/response/languageText.response"
 import { REGEX } from "@shared/static/REGEX"
 
+class FactTextResponseDto {
+  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
+  ru: string | null
+
+  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
+  en: string | null
+}
+
+class FactAuthorResponseDto {
+  @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
+  userId: string
+
+  @ApiProperty({ type: String })
+  displayName: string
+
+  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
+  avatarUrl: string | null
+}
+
+@ApiExtraModels(FactAuthorResponseDto)
 class FactResponseDto {
   @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
-  id: string
+  factId: string
 
-  @ApiProperty({ type: LanguageTextResponseDto })
-  text: LanguageTextResponseDto
+  @ApiProperty({ type: FactTextResponseDto })
+  text: FactTextResponseDto
 
   @ApiProperty({
-    type: String,
-    pattern: REGEX.MONGO_OBJECT_ID.source,
-    nullable: true,
+    oneOf: [{ $ref: getSchemaPath(FactAuthorResponseDto) }, { type: "null" }],
   })
-  author: string | null
+  author: FactAuthorResponseDto | null
 }
 
 export { FactResponseDto }

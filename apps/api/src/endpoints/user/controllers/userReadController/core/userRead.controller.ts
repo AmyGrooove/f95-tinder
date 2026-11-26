@@ -61,6 +61,10 @@ class UserReadController {
         summary: "Только избранные произведения",
         value: { isFavorite: true, limit: 10 },
       },
+      unrated: {
+        summary: "Завершённые произведения без оценки",
+        value: { isUnrated: true, statuses: { anyOf: ["completed"] } },
+      },
     },
   })
   @ApiEndpoint({
@@ -73,6 +77,54 @@ class UserReadController {
       description: SWAGGER_DICTIONARY.user.library.response,
       headers: SWAGGER_RESPONSE_HEADERS.jsonQuery,
       examples: {
+        publicPage: {
+          summary: "Страница библиотеки для гостя",
+          value: {
+            items: [
+              {
+                itemId: "507f1f77bcf86cd799439012",
+                type: "movie",
+                title: { ru: "Орбита", en: "Orbit" },
+                posterUrl: null,
+                status: "completed",
+                isFavorite: true,
+                rating: 8,
+                ratingAverage: 7.5,
+                movie: { duration: 104 },
+                series: null,
+                game: null,
+                userItemId: "507f1f77bcf86cd799439013",
+                progress: { value: 104, unit: "minute" },
+                viewer: null,
+              },
+            ],
+            nextCursor: null,
+          },
+        },
+        pageWithViewer: {
+          summary: "Чужая библиотека с данными зрителя",
+          value: {
+            items: [
+              {
+                itemId: "507f1f77bcf86cd799439012",
+                type: "animeSeries",
+                title: { ru: "Орбита", en: "Orbit" },
+                posterUrl: null,
+                status: "completed",
+                isFavorite: true,
+                rating: 8,
+                ratingAverage: 7.5,
+                movie: null,
+                series: { episodeCount: 24 },
+                game: null,
+                userItemId: "507f1f77bcf86cd799439013",
+                progress: { value: 24, unit: "episode" },
+                viewer: { status: "planned", rating: null, isFavorite: false },
+              },
+            ],
+            nextCursor: null,
+          },
+        },
         noMatches: {
           summary: "В библиотеке нет записей по фильтру",
           value: { items: [], nextCursor: null },

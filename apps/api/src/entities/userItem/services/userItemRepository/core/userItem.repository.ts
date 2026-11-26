@@ -4,6 +4,7 @@ import type { HydratedDocument, Model, PipelineStage, Types } from "mongoose"
 
 import type { EItemType } from "@entities/item/schemas/EItemType"
 import { ESort } from "@entities/shared/types/ESort"
+import { createCurrentUserItemFilter } from "@entities/userItem/functions/createCurrentUserItemFilter"
 import { AggregationBuilder } from "@infrastructure/database/services/aggregationBuilder"
 import { MongoAggregationRepository } from "@infrastructure/database/services/mongoAggregationRepository"
 import { MongoBulkRepository } from "@infrastructure/database/services/mongoBulkRepository"
@@ -221,6 +222,18 @@ class UserItemRepository {
       isTitleSort
         ? { collation: { locale: language, strength: 2 } }
         : undefined,
+    )
+  }
+
+  readCurrentReactions(userId: Types.ObjectId, itemIds: Types.ObjectId[]) {
+    return this.read.findMany(
+      {
+        user: userId,
+        item: { $in: itemIds },
+        ...createCurrentUserItemFilter(),
+      },
+      { _id: 0, item: 1, status: 1, rating: 1, isFavorite: 1 },
+      { lean: true },
     )
   }
 

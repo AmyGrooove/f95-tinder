@@ -15,6 +15,8 @@
 
 Код: [CollectionReadController](../../../../src/endpoints/collection/controllers/collectionReadController/core/collectionRead.controller.ts), [CollectionContentService](../../../../src/endpoints/collection/services/collectionContentService/core/collectionContent.service.ts), [CollectionService](../../../../src/endpoints/collection/services/collectionService/core/collection.service.ts), [CollectionUserService](../../../../src/endpoints/collection/services/collectionUserService/core/collectionUser.service.ts).
 
+Для обложки в шапке страница использует `posterUrl` из `GET /collections/:id`. Если доступного постера нет, поле равно `null`.
+
 Публичное чтение состава возвращает карточки Item с заметкой включения и общей оценкой. При действующей сессии карточки содержат личную оценку, библиотечный статус и краткий прогресс последней попытки, если он задан. Свою запись с заметкой и попытками можно прочитать через [GET /items/:id/user](../requestFlows/catalog.md#item-user).
 
 По умолчанию состав возвращается группами в авторском порядке. ID группы позволяет склеить её порции. Для подгрузки передаётся `nextCursor` предыдущего ответа. При изменении версии подборки или условий выдачи чтение начинают заново. Скрытие подборки сохраняет возможность прямого открытия страницы.

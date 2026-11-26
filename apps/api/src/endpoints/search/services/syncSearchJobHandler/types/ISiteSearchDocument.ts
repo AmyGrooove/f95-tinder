@@ -23,7 +23,6 @@ interface IItemSearchDocument {
   releaseYear: number | null
   hasReleaseDate: number
   latestReleaseDate: number | null
-  sortTitle: Record<ELanguage, string>
 }
 
 interface IUserSearchDocument {

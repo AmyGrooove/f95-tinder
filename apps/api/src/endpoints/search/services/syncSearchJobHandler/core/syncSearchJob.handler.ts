@@ -167,8 +167,6 @@ class SyncSearchJobHandler implements IJobHandler<null> {
           ],
           sortableAttributes: [
             "id",
-            `sortTitle.${ELanguage.RUSSIAN}`,
-            `sortTitle.${ELanguage.ENGLISH}`,
             "releaseDate",
             "hasReleaseDate",
             "latestReleaseDate",
@@ -457,7 +455,6 @@ class SyncSearchJobHandler implements IJobHandler<null> {
         item.type !== EItemType.GAME && isDate(latestReleaseDate)
           ? latestReleaseDate.getTime()
           : null,
-      sortTitle: this.mapSortTitle(item.title),
       fields: {
         releaseDate: item.releaseDate?.getTime() ?? null,
         ageRestriction: isNil(item.ageRestriction)

@@ -5,6 +5,7 @@ import { CollectionModule } from "@entities/collection/collection.module"
 import { ItemCollectionModule } from "@entities/itemCollection/itemCollection.module"
 import { ItemModule } from "@entities/item/item.module"
 import { UserModule } from "@entities/user/user.module"
+import { SiteStatsModule } from "@entities/siteStats/siteStats.module"
 import { UserCollectionModule } from "@entities/userCollection/userCollection.module"
 import { AuthModule } from "@endpoints/auth/auth.module"
 import { DatabaseModule } from "@infrastructure/database/database.module"
@@ -33,6 +34,7 @@ import { SynchronizeTagCollectionsJobHandler } from "@endpoints/collection/servi
     ItemCollectionModule,
     ItemModule,
     UserModule,
+    SiteStatsModule,
     UserCollectionModule,
     AuthModule,
     DatabaseModule,

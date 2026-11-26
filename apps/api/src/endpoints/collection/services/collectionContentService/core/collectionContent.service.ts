@@ -13,6 +13,8 @@ import { ItemCollectionRepository } from "@entities/itemCollection/services/item
 import type { IItemCollectionCard } from "@entities/itemCollection/services/itemCollectionRepository"
 import { ECollectionBlockType } from "@entities/collection/schemas/ECollectionBlockType"
 import { EItemType } from "@entities/item/schemas/EItemType"
+import { calculateItemRatingScore } from "@entities/itemStats/functions/calculateItemRatingScore"
+import { SiteRatingsStatsRepository } from "@entities/siteStats/services/siteRatingsStatsRepository"
 import { UserCollectionRepository } from "@entities/userCollection/services/userCollectionRepository"
 import { EUserItemStatus } from "@entities/userItem/schemas/EUserItemStatus"
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
@@ -46,6 +48,7 @@ class CollectionContentService {
     private readonly collectionAuthService: CollectionAuthService,
     private readonly cursorService: CursorService,
     private readonly storageService: StorageService,
+    private readonly siteRatingsStatsRepository: SiteRatingsStatsRepository,
   ) {}
 
   async getItems(
@@ -188,13 +191,17 @@ class CollectionContentService {
           })
         : null
 
+    const siteRatingAverage =
+      page.length === 0
+        ? null
+        : await this.siteRatingsStatsRepository.readAverage()
     const response = { nextCursor, ...metadata, isHidden: false }
 
     if (!isGrouped) {
       return {
         ...response,
         blocks: [],
-        items: page.map((row) => this.mapItem(row)),
+        items: page.map((row) => this.mapItem(row, siteRatingAverage)),
       }
     }
 
@@ -211,6 +218,7 @@ class CollectionContentService {
             page,
             after?.groupOrder ?? sortedPosition?.groupOrder ?? -1,
             isNil(nextCursor),
+            siteRatingAverage,
           )
 
     return { ...response, blocks }
@@ -221,12 +229,13 @@ class CollectionContentService {
     page: readonly IItemCollectionCard[],
     previousGroupOrder: number,
     isLastPage: boolean,
+    siteRatingAverage: number | null,
   ): ItemCollectionsResponseDto["blocks"] {
     const itemsByGroup = new Map<string, CollectionGroupItemResponseDto[]>()
     for (const row of page) {
       const groupId = row.groupId.toHexString()
       const group = itemsByGroup.get(groupId) ?? []
-      group.push(this.mapItem(row))
+      group.push(this.mapItem(row, siteRatingAverage))
       itemsByGroup.set(groupId, group)
     }
 
@@ -344,7 +353,10 @@ class CollectionContentService {
     return { collection, groupIds }
   }
 
-  private mapItem(card: IItemCollectionCard): CollectionGroupItemResponseDto {
+  private mapItem(
+    card: IItemCollectionCard,
+    siteRatingAverage: number | null,
+  ): CollectionGroupItemResponseDto {
     const status = card.viewerItem?.status
     const userStatus =
       status === EUserItemStatus.BLOCKED || status === EUserItemStatus.SKIPPED
@@ -360,7 +372,11 @@ class CollectionContentService {
       },
       media: mapMediaSources(card.item.media ?? [], this.storageService),
       note: card.note,
-      ratingAverage: card.ratingAverage ?? null,
+      ratingAverage: calculateItemRatingScore({
+        ratingAverage: card.ratingAverage ?? null,
+        ratingsCount: card.ratingsCount,
+        siteRatingAverage,
+      }),
       userRating: card.viewerItem?.rating ?? null,
       userStatus,
       userProgress: isNil(userStatus)

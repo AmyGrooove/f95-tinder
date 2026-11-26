@@ -25,7 +25,15 @@ const createLibraryEntryProjection = (
     ratingAverage: {
       $ifNull: [{ $arrayElemAt: ["$stats.ratingAverage", 0] }, null],
     },
+    ratingsCount: {
+      $ifNull: [{ $arrayElemAt: ["$stats.ratingsCount", 0] }, 0],
+    },
     movieDuration: { $ifNull: ["$visibleItem.movie.duration", null] },
+    episodeCount: { $ifNull: ["$visibleItem.series.episodeCount", null] },
+    mainStoryDuration: { $ifNull: ["$visibleItem.game.mainStoryDuration", null] },
+    fullCompletionDuration: {
+      $ifNull: ["$visibleItem.game.fullCompletionDuration", null],
+    },
     progress: isProgressVisible
       ? createBriefUserItemProgress("$latestAttempt")
       : { $literal: null },
