@@ -4,10 +4,9 @@ This package is `bisky-front`, the Bisky frontend built with Next.js App Router,
 
 ## Orientation
 
-- [App Router entrypoints](src/app) delegate rendering to [route components](src/routes). The current `/` page renders an empty `MainPage`; dictionary entries alone do not establish implemented product pages.
+- [App Router entrypoints](src/app) delegate rendering to [route components](src/routes). Read [runtime context](agents/runtime.md) for the route and provider boundaries.
 - [AppProviders](src/routes/layout/RootLayout/core/AppProviders/core/AppProviders.tsx) composes tooltips, TanStack Query, toasts and dialogs. Reuse these providers and the [shared UI](src/shared/ui) before introducing another mechanism.
 - [fetchData](src/shared/functions/api/fetchData) is the existing JSON HTTP helper. Read [data and errors](agents/data.md) before connecting API consumers or changing environment handling.
-- The source has `app`, `routes`, `providers` and `shared`. The lint configuration reserves an `entities` layer between `routes` and `providers`.
 
 ## Working boundaries
 
@@ -16,4 +15,5 @@ This package is `bisky-front`, the Bisky frontend built with Next.js App Router,
 - [ESLint](eslint.config.js) enforces layer direction, object structure and component hooks through local Amy rules. Read [runtime context](agents/runtime.md) for entrypoint exceptions and tooling.
 - Reuse public `index.ts` entrypoints, existing checks, UI components, dictionary values and Sass resources where suitable. Inspect each object's actual props and exports before using it.
 - Test, fixture and snapshot edits require an explicit request or accepted offer. Running, creating or modifying Storybook requires explicit authorization. Do not expose environment secrets.
+- Before editing, check [agent feedback](agents/agentFeedback.md) for notes about the affected area. When a user correction can help on future tasks, check existing project and skill guidance, then capture or update the reusable clarification there.
 - Keep agent context in English. Update affected existing context when documented contracts change; verify claims against current production code.

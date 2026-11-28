@@ -7,6 +7,7 @@ import type {
   HydratedDocument,
   Model,
   QueryOptions,
+  Types,
 } from "mongoose"
 
 import { MongoAggregationRepository } from "@infrastructure/database/services/mongoAggregationRepository"
@@ -16,6 +17,7 @@ import { MongoReadRepository } from "@infrastructure/database/services/mongoRead
 import { MongoWriteRepository } from "@infrastructure/database/services/mongoWriteRepository"
 
 import { User } from "../../../schemas/user.schema"
+import { RECOMMENDATION_TAG_PREFERENCE_LIMIT } from "../../../static/RECOMMENDATION_TAG_PREFERENCE_LIMIT"
 import type { TCreateUser } from "../../../schemas/user.schema"
 import { USERNAME_ADJECTIVES } from "../static/USERNAME_ADJECTIVES"
 import { USERNAME_NOUNS } from "../static/USERNAME_NOUNS"
@@ -30,7 +32,10 @@ class UserRepository {
   readonly bulk
   readonly aggregation
 
-  constructor(@InjectModel(User.name) model: Model<HydratedDocument<User>>) {
+  constructor(
+    @InjectModel(User.name)
+    private readonly model: Model<HydratedDocument<User>>,
+  ) {
     this.read = new MongoReadRepository<User, HydratedDocument<User>>(model)
     this.write = new MongoWriteRepository<
       User,
@@ -49,6 +54,67 @@ class UserRepository {
     this.aggregation = new MongoAggregationRepository<HydratedDocument<User>>(
       model,
     )
+  }
+
+  async readRecommendationTagWeights(userId: Types.ObjectId) {
+    const profile = await this.model
+      .findById(userId, { recommendationTagWeights: 1 })
+      .lean<{ recommendationTagWeights?: Record<string, number> }>()
+      .exec()
+
+    return profile?.recommendationTagWeights ?? {}
+  }
+
+  async updateRecommendationTagWeights(
+    userId: Types.ObjectId,
+    changes: ReadonlyMap<string, number>,
+  ) {
+    const set: Record<string, number> = {}
+    const unset: Record<string, 1> = {}
+    for (const [tagId, weight] of changes) {
+      const path = `recommendationTagWeights.${tagId}`
+      if (weight === 0) {
+        unset[path] = 1
+      } else {
+        set[path] = weight
+      }
+    }
+
+    const profile = await this.model
+      .findOneAndUpdate(
+        {
+          _id: userId,
+          $expr: {
+            $lte: [
+              {
+                $size: {
+                  $filter: {
+                    input: {
+                      $objectToArray: {
+                        $ifNull: ["$recommendationTagWeights", {}],
+                      },
+                    },
+                    cond: {
+                      $not: [{ $in: ["$$this.k", [...changes.keys()]] }],
+                    },
+                  },
+                },
+              },
+              RECOMMENDATION_TAG_PREFERENCE_LIMIT - Object.keys(set).length,
+            ],
+          },
+        },
+        { $set: set, $unset: unset },
+        {
+          returnDocument: "after",
+          runValidators: true,
+          projection: { recommendationTagWeights: 1 },
+        },
+      )
+      .lean<{ recommendationTagWeights?: Record<string, number> }>()
+      .exec()
+
+    return profile === null ? null : (profile.recommendationTagWeights ?? {})
   }
 
   findByAccessCode(accessCode: string) {

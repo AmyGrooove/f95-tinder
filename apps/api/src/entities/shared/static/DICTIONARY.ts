@@ -1,4 +1,7 @@
 const DICTIONARY = {
+  jobs: {
+    notFound: "Задача не найдена",
+  },
   home: {
     prepareFeedFailed: "Не удалось подготовить дневную ленту",
   },
@@ -45,6 +48,13 @@ const DICTIONARY = {
     invalidItemCfNeighbors: "Некорректные индексы соседей ItemCF",
     invalidModelNumbers: "Некорректные числовые значения модели рекомендаций",
     alsFoldInFailed: "Невозможно вычислить вектор пользователя ALS",
+    duplicateTagPreference: "Тег можно указать в запросе только один раз",
+    invalidPreferenceTag:
+      "Тег не существует или его группа не участвует в ручных предпочтениях",
+    tooManyTagPreferences:
+      "Сохранено слишком много ручных предпочтений по тегам",
+    invalidPreferencesBody:
+      "Передайте непустой массив изменений весов тегов в пределах лимита",
   },
   user: {
     library: {

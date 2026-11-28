@@ -20,7 +20,9 @@ pnpm --dir apps/web install
 pnpm dev:docker
 ```
 
-Эта команда запускает MongoDB, Redis, Meilisearch и Garage, затем настраивает бакет `bisky`. Дальше в двух терминалах из корня запустите dev-серверы:
+Эта команда запускает MongoDB, Redis, Meilisearch и Garage, затем настраивает бакет `bisky`. MongoDB автоматически инициализирует одноузловой replica set `rs0` для транзакций. Если `apps/api/.env` уже содержит локальный `MONGO_URL`, добавьте к нему параметры `replicaSet=rs0&directConnection=true` по образцу `apps/api/.env.example`.
+
+Дальше в двух терминалах из корня запустите dev-серверы:
 
 ```powershell
 pnpm dev:api

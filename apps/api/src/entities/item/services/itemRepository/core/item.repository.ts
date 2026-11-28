@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common"
+import { Inject, Injectable } from "@nestjs/common"
 import { InjectModel } from "@nestjs/mongoose"
 import type { HydratedDocument, Model, QueryOptions, Types } from "mongoose"
 
@@ -9,6 +9,7 @@ import { MongoReadRepository } from "@infrastructure/database/services/mongoRead
 import { MongoWriteRepository } from "@infrastructure/database/services/mongoWriteRepository"
 import { isNil } from "@shared/functions/checks/isNil"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
+import { TagItemRepository } from "@entities/tagItem/services/tagItemRepository"
 
 import { Item } from "../../../schemas/item.schema"
 import type { TCreateItem } from "../../../schemas/item.schema"
@@ -20,11 +21,13 @@ import {
 import { createEligibleRecommendationItemsPipeline } from "../functions/aggregationPipelines/createEligibleRecommendationItemsPipeline"
 import { createSearchIndexBatchPipeline } from "../functions/aggregationPipelines/createSearchIndexBatchPipeline"
 import { createRecommendationEligibilityPipeline } from "../functions/aggregationPipelines/createRecommendationEligibilityPipeline"
+import { createManualRecommendationItemIdsPipeline } from "../functions/aggregationPipelines/createManualRecommendationItemIdsPipeline"
 import type { IPosterCardsPipelineOptions } from "../types/IPosterCardsPipelineOptions"
 import type { IItemPosterCard } from "../types/IItemPosterCard"
 import type { IItemSearchIndexEntry } from "../types/IItemSearchIndexEntry"
 import type {
   IItemReleaseWindow,
+  IReadManualRecommendationItemIdsProps,
   IReadNewItemIdsProps,
   IReadPopularItemIdsProps,
 } from "../types/IReadPopularItemIdsProps"
@@ -34,6 +37,9 @@ import type { IReadEligibleRecommendationItemsProps } from "../types/IRecommenda
 
 @Injectable()
 class ItemRepository {
+  @Inject(TagItemRepository)
+  private readonly tagItemRepository: TagItemRepository
+
   readonly read
   readonly write
   readonly pagination
@@ -108,6 +114,26 @@ class ItemRepository {
       popular: sources.popular.map(({ _id }) => _id),
       newReleases: sources.newReleases.map(({ _id }) => _id),
     }
+  }
+
+  async readManualRecommendationItemIds(
+    props: IReadManualRecommendationItemIdsProps,
+  ) {
+    const { tagIds, isRatingRequired } = props
+    const eligibility = createRecommendationEligibilityPipeline(props, {
+      ratingMode: isRatingRequired ? "required" : "optional",
+    })
+    if (tagIds.length === 0 || isNil(eligibility)) {
+      return {}
+    }
+
+    const [sources] = await this.tagItemRepository.aggregation.aggregate<
+      Record<string, Pick<Item, "_id">[]>
+    >(createManualRecommendationItemIdsPipeline(props, eligibility), {
+      allowDiskUse: true,
+    })
+
+    return sources ?? {}
   }
 
   async readEligibleRecommendationItems(

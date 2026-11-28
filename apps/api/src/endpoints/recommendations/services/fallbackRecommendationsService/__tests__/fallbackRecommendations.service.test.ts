@@ -9,15 +9,11 @@ import { FallbackRecommendationsService } from "../core/fallbackRecommendations.
 
 describe("FallbackRecommendationsService", () => {
   const setup = (popular: Types.ObjectId[], newReleases: Types.ObjectId[]) => {
-    const readPopularItemIds = jest
-      .fn<RecommendationCandidatesService["readPopularItemIds"]>()
-      .mockResolvedValue(popular)
-    const readNewItemIds = jest
-      .fn<RecommendationCandidatesService["readNewItemIds"]>()
-      .mockResolvedValue(newReleases)
+    const readFallbackItemSources = jest
+      .fn<RecommendationCandidatesService["readFallbackItemSources"]>()
+      .mockResolvedValue({ popular, newReleases })
     const service = new FallbackRecommendationsService({
-      readPopularItemIds,
-      readNewItemIds,
+      readFallbackItemSources,
     } as unknown as RecommendationCandidatesService)
     const context = {
       userId: new Types.ObjectId(),

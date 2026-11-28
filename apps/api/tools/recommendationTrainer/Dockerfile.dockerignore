@@ -1,0 +1,8 @@
+**
+!tools/
+!tools/recommendationTrainer/
+!tools/recommendationTrainer/*.py
+!tools/recommendationTrainer/requirements.txt
+!fixtures/
+!fixtures/recommendations/
+!fixtures/recommendations/*.json

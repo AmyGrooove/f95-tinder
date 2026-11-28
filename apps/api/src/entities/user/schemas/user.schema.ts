@@ -68,6 +68,14 @@ class User extends MongoEntity {
       new Set(value.map((entry) => entry.provider)).size === value.length,
   })
   linkedAccounts: LinkedAccount[]
+
+  @Prop({
+    type: Map,
+    of: { type: Number, min: -1, max: 1 },
+    default: undefined,
+    select: false,
+  })
+  recommendationTagWeights?: Map<string, number>
 }
 
 type TCreateUser = TCreateEntity<
@@ -78,6 +86,7 @@ type TCreateUser = TCreateEntity<
   | "accessCodeHash"
   | "role"
   | "linkedAccounts"
+  | "recommendationTagWeights"
 > &
   Partial<Pick<User, "_id">>
 
@@ -88,6 +97,7 @@ UserSchema.set("toJSON", {
     delete returnedObject.avatar
     delete returnedObject.passwordHash
     delete returnedObject.accessCodeHash
+    delete returnedObject.recommendationTagWeights
 
     return returnedObject
   },

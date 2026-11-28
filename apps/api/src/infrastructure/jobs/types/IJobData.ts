@@ -4,6 +4,8 @@ interface IJobData<TPayload = unknown> {
   payload: TPayload
   retryDelays: readonly number[]
   cancellationState: "none" | "cancelling" | "cancelled"
+
+  ownerUserId?: string
 }
 
 export type { IJobData }

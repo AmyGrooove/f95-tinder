@@ -11,6 +11,7 @@ API
   - [Каталог и поиск](/api/requestFlows/catalog.md)
   - [Библиотека](/api/requestFlows/userItems.md)
   - [Подборки](/api/requestFlows/collections.md)
+  - [Фоновые задачи](/api/requestFlows/jobs.md)
   - [Служебные маршруты](/api/requestFlows/service.md)
 - [Сущности MongoDB](/api/entities.md)
 - [Контракты API](/api/contracts/readme.md)

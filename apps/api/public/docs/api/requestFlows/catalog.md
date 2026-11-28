@@ -106,7 +106,7 @@ flowchart TD
 
 На главной включённый переключатель личных фильтров передаётся через `statuses: {"noneOf":["completed","dropped"]}`, выключенный — через `statuses: {}`. При любом значении исключаются `blocked`, действующие `skipped`, удалённые произведения, глобальные запреты и запреты для страны сессии. Просроченный `skipped` считается `outside`. Гость блок рекомендаций не запрашивает.
 
-Запрос без курсора собирает список по актуальным записям пользователя. Восстановление после `410` с фильтром `statuses: {"anyOf":["outside"]}` описано в [интеграции Пика](../pages/pick.md#получение-кандидатов).
+Запрос без курсора собирает список по актуальным записям пользователя и его [ручным весам тегов](#recommendation-preferences-get). Восстановление после `410` с фильтром `statuses: {"anyOf":["outside"]}` описано в [интеграции Пика](../pages/pick.md#получение-кандидатов).
 
 ```http
 QUERY /item/recommendations HTTP/1.1
@@ -149,9 +149,10 @@ flowchart TD
     E --> G[("Прочитать снимок — Redis")]:::data
     G -->|Снимок отсутствует| H(["410 — HTTP_410"]):::http
     D -->|Нет| R[("Прочитать среднее сайта")]:::data
-    R --> I["Подготовить персональные кандидаты и условия отбора"]:::action
+    R --> I["Подготовить персональные кандидаты и прочитать ручные веса"]:::action
     I --> T[("Найти популярные и новые Item одной агрегацией на тип")]:::data
-    T --> U["Смешать списки кандидатов"]:::action
+    T --> P["При наличии настроек получить совпадения тегов и скорректировать порядок"]:::action
+    P --> U["Смешать списки кандидатов"]:::action
     U --> J[("Проверить доступность и прочитать карточки — MongoDB")]:::data
     G -->|Снимок найден| J
     J --> S{"Это продолжение с непустой страницей?"}:::action
@@ -167,6 +168,60 @@ flowchart TD
 **Ошибки.** `400 BAD_REQUEST` — ошибка тела, фильтра или курсора. `401 UNAUTHORIZED` — недействительная авторизация, сессия или отсутствующий пользователь. `410 HTTP_410` — снимок отсутствует, начать заново без курсора. Действуют также `403 FORBIDDEN` для CSRF, `413 HTTP_413` и `415 HTTP_415` для ошибок формата тела, `429 TOO_MANY_REQUESTS` с `Retry-After` и `500 INTERNAL_ERROR` при необработанном сбое. Ошибки имеют форму `{error: {code, message, details, requestId}}`. При ошибке валидации DTO `details` содержит `{errors: string[]}`, в остальных описанных случаях — `null`.
 
 [Контроллер](../../../../src/endpoints/recommendations/controllers/recommendationsController/core/recommendations.controller.ts) · [Сервис ленты](../../../../src/endpoints/recommendations/services/recommendationFeedService/core/recommendationFeed.service.ts) · [ItemRepository](../../../../src/entities/item/services/itemRepository/core/item.repository.ts)
+
+<a id="recommendation-preferences-get"></a>
+
+## GET /item/recomendations/preferences
+
+Запрос читает ручные настройки владельца действующей сессии из cookie `__Host-accessToken`. Параметров и тела нет. Ответ `200` с `Cache-Control: no-store` содержит массив всех ненулевых настроек по возрастанию `tagId`. Если настроек нет, вернётся `[]`.
+
+```json
+[{ "tagId": "507f1f77bcf86cd799439011", "weight": 0.65 }]
+```
+
+```mermaid
+flowchart TD
+    accTitle: Прочитать ручные веса тегов
+    accDescr: Проверить сессию и вернуть сохранённые приоритеты тегов владельца
+    A(["GET /item/recomendations/preferences"]):::http --> B["Проверить cookie, действующую сессию и пользователя"]:::action
+    B -->|Сессия недействительна| C(["401"]):::http
+    B --> D[("Прочитать ручные веса пользователя — MongoDB")]:::data
+    D --> E(["200 — массив весов"]):::http
+```
+
+Применяются `401 UNAUTHORIZED`, `429 TOO_MANY_REQUESTS` и `500 INTERNAL_ERROR` в общей форме ошибок.
+
+<a id="recommendation-preferences-patch"></a>
+
+## PATCH /item/recomendations/preferences
+
+Передайте действующий access-cookie и JSON-массив из 1–50 изменений. Каждый `tagId` — строковый ObjectId, уникальный в запросе без учёта регистра. `weight` — число от −1 до 1 включительно. Ноль удаляет настройку, в том числе для уже удалённого тега. Для ненулевого веса тег должен существовать и входить в [группу ручных предпочтений](../../todos/recommendations/manualTagPreferences.md). В профиле разрешено до 50 ненулевых весов.
+
+```json
+[
+  { "tagId": "507f1f77bcf86cd799439011", "weight": -0.5 },
+  { "tagId": "507f1f77bcf86cd799439012", "weight": 0 }
+]
+```
+
+Запрос меняет только перечисленные теги одной атомарной записью. Неверное изменение отклоняет запрос целиком. Ответ `200` возвращает все текущие ненулевые веса в формате GET и с `Cache-Control: no-store`. Сохранённые веса используются при следующем запросе рекомендаций без курсора. Уже выданные курсоры продолжают читать свой снимок до истечения TTL.
+
+```mermaid
+flowchart TD
+    accTitle: Изменить ручные веса тегов
+    accDescr: Проверить сессию и допустимость тегов, применить изменения одним обновлением пользователя
+    A(["PATCH /item/recomendations/preferences"]):::http --> B["Проверить запрос, CSRF, cookie и сессию"]:::action
+    B -->|Неверный запрос или сессия| C(["400, 401 или 403"]):::http
+    B --> D[("Проверить теги ненулевых весов — MongoDB")]:::data
+    D --> E[("Атомарно изменить указанные веса в пределах лимита — MongoDB")]:::data
+    D -->|Недопустимый тег| F(["400"]):::http
+    E -->|Превышен лимит| F
+    E --> G(["200 — массив весов"]):::http
+```
+
+Применяются `400 BAD_REQUEST` для ошибок тела, тегов и лимита, `401 UNAUTHORIZED`, `403 FORBIDDEN` для CSRF, `413 HTTP_413`, `415 HTTP_415`, `429 TOO_MANY_REQUESTS` и `500 INTERNAL_ERROR` в общей форме ошибок. Сброс отсутствующего веса считается успешным.
+
+[Контроллер предпочтений](../../../../src/endpoints/recommendations/controllers/recommendationPreferencesController/core/recommendationPreferences.controller.ts) · [Сервис предпочтений](../../../../src/endpoints/recommendations/services/recommendationPreferencesService/core/recommendationPreferences.service.ts)
 
 <a id="item"></a>
 

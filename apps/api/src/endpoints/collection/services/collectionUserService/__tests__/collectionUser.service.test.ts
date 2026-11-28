@@ -46,7 +46,7 @@ describe("CollectionUserService", () => {
       collections as unknown as CollectionRepository,
       reactions as unknown as UserCollectionRepository,
       transaction as unknown as MongoTransactionService,
-      activity as unknown as UserActivityRepository,
+      activity,
       siteRatings as unknown as SiteCollectionRatingsStatsRepository,
     )
     return { collections, reactions, activity, session, service }

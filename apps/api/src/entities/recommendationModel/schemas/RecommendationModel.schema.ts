@@ -12,6 +12,12 @@ class RecommendationModel extends MongoEntity {
   @Prop({ type: Number, required: true })
   formatVersion: number
 
+  @Prop({ type: String, enum: ["mongo", "json"] })
+  trainingSource?: "mongo" | "json"
+
+  @Prop({ type: String })
+  trainingFingerprint?: string
+
   @Prop({ type: [String], required: true, default: undefined })
   itemIds: string[]
 

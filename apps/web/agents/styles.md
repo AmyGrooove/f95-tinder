@@ -17,4 +17,4 @@ Components use owned `*.module.scss` styles. For an existing example of class va
 
 [ROBOTO_FONT](../src/routes/layout/RootLayout/static/ROBOTO_FONT.ts) configures the root font; [Text](../src/shared/ui/Text/index.ts) is the shared typography entrypoint. Inspect its props and the [textStyle mixin](../src/shared/styles/mixins/textStyle.scss) before introducing a parallel typography API.
 
-[DICTIONARY](../src/shared/static/DICTIONARY.ts) stores Russian interface strings for common date fallback and page labels/errors. Route error screens and [formatDateLabel](../src/shared/functions/format/formatDateLabel/core/formatDateLabel.ts) consume it. Keep reusable interface text with the existing dictionary where appropriate. Labels for library, settings and swipe do not mean those pages are connected in [src/app](../src/app).
+[DICTIONARY](../src/shared/static/DICTIONARY.ts) stores Russian interface strings for common date fallback and page labels/errors. Route error screens and [formatDateLabel](../src/shared/functions/format/formatDateLabel/core/formatDateLabel.ts) consume it. Keep reusable interface text with the existing dictionary where appropriate.

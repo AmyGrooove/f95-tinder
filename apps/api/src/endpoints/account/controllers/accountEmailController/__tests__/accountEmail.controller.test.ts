@@ -6,6 +6,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common"
 import { Test, type TestingModule } from "@nestjs/testing"
+import type { FastifyReply } from "fastify"
 
 import { AccountEmailController } from "../core/accountEmail.controller"
 import { AccountEmailService } from "@endpoints/account/services/accountEmailService"
@@ -31,17 +32,19 @@ describe("AccountEmailController", () => {
     return { controller: moduleRef.get(AccountEmailController), service }
   }
 
-  it("передаёт токен, email и текущий пароль сервису и возвращает пустой результат", async () => {
+  it("возвращает идентификатор задачи в заголовке без тела ответа", async () => {
     const { controller, service } = await createController()
     const body = { email: "user@example.test", currentPassword: "password" }
-    service.requestEmail.mockResolvedValue(undefined)
+    const reply = { header: jest.fn<FastifyReply["header"]>() }
+    service.requestEmail.mockResolvedValue("42")
 
     await expect(
-      controller.requestEmail("access-token", body),
+      controller.requestEmail("access-token", body, reply),
     ).resolves.toBeUndefined()
 
     expect(service.requestEmail).toHaveBeenCalledTimes(1)
     expect(service.requestEmail).toHaveBeenCalledWith("access-token", body)
+    expect(reply.header).toHaveBeenCalledWith("Job-Id", "42")
   })
 
   it("передаёт токен и код подтверждения сервису и возвращает пустой результат", async () => {
@@ -63,14 +66,17 @@ describe("AccountEmailController", () => {
     new ServiceUnavailableException(),
   ])("сохраняет ошибку запроса смены email %s", async (error) => {
     const { controller, service } = await createController()
+    const reply = { header: jest.fn<FastifyReply["header"]>() }
     service.requestEmail.mockRejectedValue(error)
 
     await expect(
-      controller.requestEmail("access-token", {
-        email: "user@example.test",
-        currentPassword: "password",
-      }),
+      controller.requestEmail(
+        "access-token",
+        { email: "user@example.test", currentPassword: "password" },
+        reply,
+      ),
     ).rejects.toBe(error)
+    expect(reply.header).not.toHaveBeenCalled()
   })
 
   it.each([new BadRequestException(), new ConflictException()])(

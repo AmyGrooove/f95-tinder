@@ -16,6 +16,7 @@ describe("JobService", () => {
   const queue = {
     add: jest.fn<Queue["add"]>(),
     getJob: jest.fn<Queue["getJob"]>(),
+    getJobState: jest.fn<Queue["getJobState"]>(),
     getJobs: jest.fn<Queue["getJobs"]>(),
   }
   const service = new JobService(queue as unknown as Queue)
@@ -50,6 +51,7 @@ describe("JobService", () => {
   beforeEach(() => {
     jest.resetAllMocks()
     queue.getJobs.mockResolvedValue([])
+    queue.getJobState.mockResolvedValue("waiting")
   })
 
   it("создаёт конверт задачи и передаёт настройки повторов, хранения и дедупликации", async () => {
@@ -61,9 +63,13 @@ describe("JobService", () => {
       deduplication: { id: "unique" },
     }
 
-    await expect(service.add(definition, { value: 3 }, options)).resolves.toBe(
-      job.id,
-    )
+    await expect(
+      service.add(
+        definition,
+        { value: 3 },
+        { ...options, ownerUserId: "owner" },
+      ),
+    ).resolves.toBe(job.id)
     expect(queue.add).toHaveBeenCalledWith(
       definition.name,
       {
@@ -72,6 +78,7 @@ describe("JobService", () => {
         retryDelays: [10, 20],
         payload: { value: 3 },
         cancellationState: "none",
+        ownerUserId: "owner",
       },
       {
         ...options,
@@ -112,7 +119,9 @@ describe("JobService", () => {
   })
 
   it("возвращает null для отсутствующей задачи", async () => {
+    queue.getJobState.mockResolvedValue("unknown")
     await expect(service.get("missing")).resolves.toBeNull()
+    expect(queue.getJob).not.toHaveBeenCalled()
   })
 
   it("возвращает публичные сведения о задаче", async () => {
@@ -129,8 +138,15 @@ describe("JobService", () => {
     )
   })
 
-  it("обновляет только payload ожидающей задачи", async () => {
-    const { job, data, updateData } = createJob()
+  it("возвращает null, если задача удалена после чтения состояния", async () => {
+    queue.getJob.mockResolvedValue(undefined)
+    await expect(service.get("job-id")).resolves.toBeNull()
+  })
+
+  it("обновляет только payload ожидающей задачи и сохраняет владельца", async () => {
+    const { job, data, updateData } = createJob("waiting", {
+      ownerUserId: "owner",
+    })
     queue.getJob.mockResolvedValue(job)
     await service.update(definition, "job-id", { value: 5 })
 
@@ -217,6 +233,7 @@ describe("JobService", () => {
     async (cancellationState) => {
       const { job, data, updateData, retry } = createJob("failed", {
         cancellationState,
+        ownerUserId: "owner",
       })
       queue.getJob.mockResolvedValue(job)
       await service.retry("job-id")

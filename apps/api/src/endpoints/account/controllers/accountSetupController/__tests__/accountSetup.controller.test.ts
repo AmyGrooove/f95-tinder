@@ -6,6 +6,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common"
 import { Test, type TestingModule } from "@nestjs/testing"
+import type { FastifyReply } from "fastify"
 
 import { AccountSetupController } from "../core/accountSetup.controller"
 import { AccountSetupService } from "@endpoints/account/services/accountSetupService"
@@ -31,21 +32,23 @@ describe("AccountSetupController", () => {
     return { controller: moduleRef.get(AccountSetupController), service }
   }
 
-  it("передаёт токен и данные настройки сервису и возвращает пустой результат", async () => {
+  it("возвращает идентификатор задачи в заголовке без тела ответа", async () => {
     const { controller, service } = await createController()
     const body = {
       email: "user@example.test",
       password: "password",
       accessCode: "a".repeat(32),
     }
-    service.requestSetup.mockResolvedValue(undefined)
+    const reply = { header: jest.fn<FastifyReply["header"]>() }
+    service.requestSetup.mockResolvedValue("42")
 
     await expect(
-      controller.requestSetup("access-token", body),
+      controller.requestSetup("access-token", body, reply),
     ).resolves.toBeUndefined()
 
     expect(service.requestSetup).toHaveBeenCalledTimes(1)
     expect(service.requestSetup).toHaveBeenCalledWith("access-token", body)
+    expect(reply.header).toHaveBeenCalledWith("Job-Id", "42")
   })
 
   it("передаёт токен и код подтверждения настройки сервису и возвращает пустой результат", async () => {
@@ -67,15 +70,21 @@ describe("AccountSetupController", () => {
     new ServiceUnavailableException(),
   ])("сохраняет ошибку запроса настройки аккаунта %s", async (error) => {
     const { controller, service } = await createController()
+    const reply = { header: jest.fn<FastifyReply["header"]>() }
     service.requestSetup.mockRejectedValue(error)
 
     await expect(
-      controller.requestSetup("access-token", {
-        email: "user@example.test",
-        password: "password",
-        accessCode: "a".repeat(32),
-      }),
+      controller.requestSetup(
+        "access-token",
+        {
+          email: "user@example.test",
+          password: "password",
+          accessCode: "a".repeat(32),
+        },
+        reply,
+      ),
     ).rejects.toBe(error)
+    expect(reply.header).not.toHaveBeenCalled()
   })
 
   it.each([new BadRequestException(), new ConflictException()])(

@@ -1,11 +1,20 @@
 import { createHash, randomUUID } from "node:crypto"
 
-import { BadRequestException, Inject, Injectable, Logger } from "@nestjs/common"
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+  Optional,
+} from "@nestjs/common"
+import type { OnApplicationBootstrap } from "@nestjs/common"
+import { Interval } from "@nestjs/schedule"
 import { isUUID } from "class-validator"
 import { Types } from "mongoose"
 
 import { FallbackRecommendationsService } from "@endpoints/recommendations/services/fallbackRecommendationsService"
 import { RecommendationCandidatesService } from "@endpoints/recommendations/services/recommendationCandidatesService"
+import { RecommendationPreferencesService } from "@endpoints/recommendations/services/recommendationPreferencesService"
 import type {
   IReadRecommendationCandidatesProps,
   IRecommendationCandidateContext,
@@ -24,6 +33,7 @@ import { isObject } from "@shared/functions/checks/isObject"
 import { isString } from "@shared/functions/checks/isString"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
 
+import { RECOMMENDATION_RANKING_SETTINGS } from "../../../static/RECOMMENDATION_RANKING_SETTINGS"
 import { RecommendationCursorExpiredError } from "../static/errors/RecommendationCursorExpiredError"
 import { createFallbackCursorScope } from "../functions/createFallbackCursorScope"
 import { decodeRecommendationModel } from "../functions/decodeRecommendationModel"
@@ -40,9 +50,18 @@ import type { IRecommendationModel } from "../types/IRecommendationModel"
 import type { TFindRecommendationsResult } from "../types/TFindRecommendationsResult"
 
 @Injectable()
-class RecommendationsService {
+class RecommendationsService implements OnApplicationBootstrap {
   @Inject(RecommendationModelRepository)
   private readonly recommendationModelRepository: RecommendationModelRepository
+
+  @Optional()
+  @Inject(RecommendationPreferencesService)
+  private readonly preferencesService?: RecommendationPreferencesService
+
+  private isModelRefreshEnabled = false
+  private workingModel: IRecommendationModel | null = null
+  private pendingRefresh: Promise<void> | undefined
+  private readonly rejectedVersions = new Set<string>()
 
   constructor(
     private readonly candidatesService: RecommendationCandidatesService,
@@ -52,10 +71,65 @@ class RecommendationsService {
     private readonly cursorService: CursorService,
   ) {}
 
+  async onApplicationBootstrap() {
+    this.isModelRefreshEnabled = true
+    await this.refreshWorkingModel()
+  }
+
+  @Interval(RECOMMENDATION_RANKING_SETTINGS.modelRefreshIntervalMs)
+  async refreshWorkingModel() {
+    const refresh = this.pendingRefresh ?? this.readWorkingVersion()
+    this.pendingRefresh = refresh
+    try {
+      await refresh
+    } finally {
+      if (this.pendingRefresh === refresh) {
+        this.pendingRefresh = undefined
+      }
+    }
+  }
+
+  private async readWorkingVersion() {
+    try {
+      for await (const id of this.recommendationModelRepository.readVersionIds()) {
+        const versionId = id.toHexString()
+        if (versionId === this.workingModel?.id) {
+          return
+        }
+        if (this.rejectedVersions.has(versionId)) {
+          continue
+        }
+
+        const version = await this.recommendationModelRepository.readVersion(id)
+        if (version === null) {
+          continue
+        }
+
+        try {
+          this.workingModel = decodeRecommendationModel(version)
+          return
+        } catch (error) {
+          if (!(error instanceof InvalidRecommendationModelError)) {
+            throw error
+          }
+          this.rejectedVersions.add(versionId)
+          Logger.warn(error, RecommendationsService.name)
+        }
+      }
+    } catch (error) {
+      Logger.warn(error, RecommendationsService.name)
+    }
+  }
+
   async loadLatestModel(
     options: { isInvalidModelIgnored?: boolean } = {},
   ): Promise<IRecommendationModel | null> {
     const { isInvalidModelIgnored = false } = options
+    if (isInvalidModelIgnored && this.isModelRefreshEnabled) {
+      await this.refreshWorkingModel()
+
+      return this.workingModel
+    }
 
     const document = await this.recommendationModelRepository.readLatest()
     if (isNil(document)) {
@@ -264,14 +338,19 @@ class RecommendationsService {
     const selectedTypes = Object.values(EItemType).filter(
       (type) => types?.includes(type) ?? true,
     )
-    const { plannedIds, personalByType } =
-      (await readSources?.(context, selectedTypes)) ?? {}
+    const [feedSources, profile] = await Promise.all([
+      readSources?.(context, selectedTypes),
+      readSources === undefined || selectedTypes.length === 0
+        ? undefined
+        : this.preferencesService?.readProfile(context.userId),
+    ])
+    const { plannedIds, personalByType } = feedSources ?? {}
     const lists = await Promise.all(
       selectedTypes.map((type) =>
         this.fallbackService.readItemIds(
           context,
           { type, filter: candidateFilter },
-          { plannedIds, personal: personalByType?.get(type) },
+          { plannedIds, personal: personalByType?.get(type), profile },
         ),
       ),
     )

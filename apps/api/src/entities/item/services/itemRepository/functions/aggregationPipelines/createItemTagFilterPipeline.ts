@@ -1,4 +1,4 @@
-import type { PipelineStage, Types } from "mongoose"
+import type { Types } from "mongoose"
 
 import { AggregationBuilder } from "@infrastructure/database/services/aggregationBuilder"
 import type { ValueFilter } from "@entities/shared/types/ValueFilter"
@@ -7,7 +7,7 @@ import { createRecommendationFilterTagsLookup } from "./createRecommendationFilt
 
 const createItemTagFilterPipeline = (
   groups: readonly ValueFilter<Types.ObjectId>[],
-): PipelineStage[] => {
+) => {
   const conditions = groups.flatMap((group) => {
     const { allOf = [], anyOf, noneOf = [] } = group
 
@@ -28,7 +28,7 @@ const createItemTagFilterPipeline = (
     return [...allOf, ...anyOf, ...noneOf]
   })
 
-  return new AggregationBuilder()
+  return AggregationBuilder.forLookup()
     .use(createRecommendationFilterTagsLookup(tagIds))
     .match({ $and: conditions })
     .use({ $unset: "filterTags" })

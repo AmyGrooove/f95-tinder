@@ -4,11 +4,9 @@ This package is `bisky-back`, a NestJS application using Fastify, TypeScript and
 
 ## Current scope
 
-- [Bootstrap](src/main.ts) configures HTTP, validation, Swagger, the Basic-auth-protected knowledge base at `/knowledge/` and request context; [AppModule](src/app/app.module.ts) composes infrastructure and 16 entity modules.
-- The current `src` contains `app`, `endpoints`, `entities`, `infrastructure` and `shared`. MongoDB entity schema classes and repositories live in `src/entities`; their current structure is described in [data access context](agents/data-access.md) and [the entity inventory](public/docs/api/entities.md). Target requirements are in [project foundations](public/docs/product/foundations/readme.md), with the initial scope in [MVP scope](public/docs/product/mvpScope.md). Item is the single catalogue entity for all content types; catalogue and user records reference its ObjectId directly. Enums and derived create types live alongside schemas; entity `index.ts` barrels are absent.
-- HTTP use cases are routed in [endpoint context](agents/endpoints.md). Library mutations are provided by [UserItemEndpointModule](src/endpoints/userItem/userItem.module.ts) under `/item/:itemId/user`; see [endpoint context](agents/endpoints.md#library-invariants) for status/attempt invariants.
-- Existing capabilities include MongoDB repositories, Redis cache and throttling, BullMQ jobs, Resend mail, Garage-configured S3 storage, image processing, Meilisearch, JWT helpers, scheduling and structured logs.
-- `AuthModule` and `AccountModule` implement the routes in [the account/auth specification](public/docs/api/contracts/accountAndAuthSpec.md). They validate cookie JWTs and owned, unexpired sessions locally; authentication is not a global guard. The separate Bearer guard does not validate server sessions; see [security](agents/security.md).
+- [Bootstrap](src/main.ts) and [AppModule](src/app/app.module.ts) compose the HTTP API, Swagger, the protected knowledge base and the infrastructure modules.
+- MongoDB is the source of record. Catalogue and user records reference the shared Item entity by ObjectId. Read [data access](agents/dataAccess.md) for repositories and [endpoint context](agents/endpoints.md) for HTTP use cases and library invariants. Product requirements live in the [project foundations](public/docs/product/foundations/readme.md) and [MVP scope](public/docs/product/mvpScope.md).
+- Account and other protected operations verify cookie JWTs and active owned sessions at their application boundary. Read [security](agents/security.md) before changing authentication, cookies or roles.
 
 ## Working boundaries
 
@@ -20,4 +18,5 @@ This package is `bisky-back`, a NestJS application using Fastify, TypeScript and
 - Do not inspect, run or change tests or Storybook without explicit authorization. Do not expose environment secrets.
 - Use existing infrastructure services before adding another client or mechanism. Import the owning module where its providers are needed.
 - Run package commands from `apps/api`. Available scripts are listed in [package.json](package.json); `type-check` is static verification, while `lint:fix` and `format` mutate files broadly.
-- Update affected context when its documented contracts change. Maintain the endpoint catalog and affected request-flow diagrams together with endpoint and shared background-handler changes; see [diagram maintenance](agents/endpoints.md#request-flow-diagrams). Keep detailed facts in the routed documents below, rather than expanding this entrypoint.
+- Before editing, check [agent feedback](agents/agentFeedback.md) for notes about the affected area. When a user correction can help on future tasks, check existing project and skill guidance, then capture or update the reusable clarification there.
+- Update affected context when its documented contracts change. Maintain the endpoint catalog and affected request-flow diagrams together with endpoint and shared background-handler changes; see [diagram maintenance](agents/endpoints.md#request-flow-diagrams). Keep detailed facts in the routed topics.

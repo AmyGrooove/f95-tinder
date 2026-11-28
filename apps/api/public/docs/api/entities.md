@@ -4,7 +4,9 @@
 
 Основные сущности имеют собственную MongoDB-коллекцию, схему, модуль и репозиторий. Общий плагин `DatabaseModule` включает временные метки по умолчанию. В [`AppModule`](../../../src/app/app.module.ts) напрямую подключены 16 модулей сущностей.
 
-[`RecommendationModel`](../../../src/entities/recommendationModel/schemas/RecommendationModel.schema.ts) подключается через `RecommendationsModule`. Документ в `RecommendationModel` хранит версию формата, стандартные даты `createdAt` и `updatedAt`, строковые ID произведений и бинарные массивы ItemCF, ALS и популярности. Trainer записывает целую модель, API выбирает последний результат обучения по `createdAt`, а при равенстве дат по `_id`.
+[`RecommendationModel`](../../../src/entities/recommendationModel/schemas/RecommendationModel.schema.ts) подключается через `RecommendationsModule`. Документ хранит версию формата, источник и отпечаток обучения, строковые ID произведений и бинарные массивы ItemCF, ALS и популярности. Trainer сохраняет готовый артефакт одной записью. Версии сортируются по началу снимка `createdAt`, затем по `_id`.
+
+[`User.recommendationTagWeights`](../../../src/entities/user/schemas/user.schema.ts) хранит до 50 ручных весов по ID тегов. Поле исключено из обычных выборок и публичной сериализации User. [Контракт предпочтений](requestFlows/catalog.md#recommendation-preferences-get)
 
 В колонке «Связи» стрелка обозначает ссылку на другую сущность, а вложенные структуры указаны отдельно. Ссылки на произведения содержат ObjectId сущности `Item`; тип произведения хранится в самом `Item`.
 

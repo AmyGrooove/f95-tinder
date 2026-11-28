@@ -2,7 +2,7 @@
 
 Подключённые операции API. Выбери маршрут, чтобы увидеть простую схему, пример запроса, проверки и момент ответа.
 
-<div class="endpoint-overview"><span><strong>45</strong> операций OpenAPI</span><span><strong>2</strong> маршрута служебной страницы</span></div>
+<div class="endpoint-overview"><span><strong>48</strong> операций OpenAPI</span><span><strong>2</strong> маршрута служебной страницы</span></div>
 
 <nav class="endpoint-jumps" aria-label="Области API">
 <a href="#/api/endpoints?id=auth">Авторизация<span>7</span></a>
@@ -12,8 +12,9 @@
 <a href="#/api/endpoints?id=library">Личная библиотека<span>4</span></a>
 <a href="#/api/endpoints?id=collections">Коллекции<span>8</span></a>
 <a href="#/api/endpoints?id=home">Главная<span>1</span></a>
-<a href="#/api/endpoints?id=catalog">Поиск и подбор<span>3</span></a>
+<a href="#/api/endpoints?id=catalog">Поиск и подбор<span>5</span></a>
 <a href="#/api/endpoints?id=admin">Админка<span>2</span></a>
+<a href="#/api/endpoints?id=jobs">Фоновые задачи<span>1</span></a>
 <a href="#/api/endpoints?id=service">Служебные маршруты<span>2</span></a>
 </nav>
 
@@ -157,7 +158,7 @@
 <a class="endpoint-row" href="#/api/requestFlows/catalog?id=home-feed"><span class="endpoint-method endpoint-method--query">QUERY</span><span class="endpoint-main"><code>/home/feed</code><span>Получить дневную ленту и статус продолжения из библиотеки</span></span><span class="endpoint-access">Опциональный Access</span><span class="endpoint-arrow" aria-hidden="true">↗</span></a>
 </div>
 
-<h2 id="catalog" class="endpoint-group-title">Поиск и подбор<span>3</span></h2>
+<h2 id="catalog" class="endpoint-group-title">Поиск и подбор<span>5</span></h2>
 
 <h3>Поисковая выдача</h3>
 <div class="endpoint-list" aria-label="Поисковая выдача">
@@ -172,6 +173,8 @@
 <h3>Персональные рекомендации</h3>
 <div class="endpoint-list" aria-label="Персональные рекомендации">
 <a class="endpoint-row" href="#/api/requestFlows/catalog?id=recommendations"><span class="endpoint-method endpoint-method--query">QUERY</span><span class="endpoint-main"><code>/item/recommendations</code><span>Прочитать страницу персональных рекомендаций с общим рейтингом и личными данными в карточках</span></span><span class="endpoint-access">Access</span><span class="endpoint-arrow" aria-hidden="true">↗</span></a>
+<a class="endpoint-row" href="#/api/requestFlows/catalog?id=recommendation-preferences-get"><span class="endpoint-method endpoint-method--get">GET</span><span class="endpoint-main"><code>/item/recomendations/preferences</code><span>Прочитать ручные веса тегов текущего пользователя</span></span><span class="endpoint-access">Access</span><span class="endpoint-arrow" aria-hidden="true">↗</span></a>
+<a class="endpoint-row" href="#/api/requestFlows/catalog?id=recommendation-preferences-patch"><span class="endpoint-method endpoint-method--patch">PATCH</span><span class="endpoint-main"><code>/item/recomendations/preferences</code><span>Изменить ручные веса отдельных тегов</span></span><span class="endpoint-access">Access</span><span class="endpoint-arrow" aria-hidden="true">↗</span></a>
 </div>
 
 <h2 id="admin" class="endpoint-group-title">Админка<span>2</span></h2>
@@ -180,6 +183,12 @@
 <div class="endpoint-list" aria-label="Состояние API">
 <a class="endpoint-row" href="#/api/requestFlows/service?id=health"><span class="endpoint-method endpoint-method--get">GET</span><span class="endpoint-main"><code>/health/ready</code><span>Проверить готовность семи зависимостей</span></span><span class="endpoint-access">Публичный</span><span class="endpoint-arrow" aria-hidden="true">↗</span></a>
 <a class="endpoint-row" href="#/api/requestFlows/service?id=live"><span class="endpoint-method endpoint-method--get">GET</span><span class="endpoint-main"><code>/health/live</code><span>Проверить, что процесс отвечает</span></span><span class="endpoint-access">Публичный</span><span class="endpoint-arrow" aria-hidden="true">↗</span></a>
+</div>
+
+<h2 id="jobs" class="endpoint-group-title">Фоновые задачи<span>1</span></h2>
+
+<div class="endpoint-list" aria-label="Фоновые задачи">
+<a class="endpoint-row" href="#/api/requestFlows/jobs?id=job-status"><span class="endpoint-method endpoint-method--get">GET</span><span class="endpoint-main"><code>/jobs/:jobId</code><span>Прочитать статус фоновой задачи</span></span><span class="endpoint-access">Access + владелец письма или админ</span><span class="endpoint-arrow" aria-hidden="true">↗</span></a>
 </div>
 
 <h2 id="service" class="endpoint-group-title">Служебные маршруты<span>2</span></h2>
@@ -200,7 +209,7 @@
 
 ## Границы каталога
 
-Категории и подкатегории 45 операций соответствуют [спецификации OpenAPI](/docs-json). Каталог также включает служебную страницу `GET /` и её изображение `GET /background`. Автоматические HEAD для GET и CORS OPTIONS не считаются самостоятельными продуктовыми операциями.
+Категории и подкатегории 48 операций соответствуют [спецификации OpenAPI](/docs-json). Каталог также включает служебную страницу `GET /` и её изображение `GET /background`. Автоматические HEAD для GET и CORS OPTIONS не считаются самостоятельными продуктовыми операциями.
 
 [Knowledge](/knowledge/) и [Swagger](/docs) — интерфейсы документации со статическими ресурсами; отдельные файлы, vendor chunks и Swagger assets не являются карточками сценариев. Knowledge требует своего Basic Auth.
 

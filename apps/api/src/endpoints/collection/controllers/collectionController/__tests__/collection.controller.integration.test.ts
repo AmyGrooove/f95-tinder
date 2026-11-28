@@ -1,7 +1,10 @@
+import { setTimeout } from "node:timers/promises"
+
 import { describe, expect, it } from "@jest/globals"
 import sharp from "sharp"
 import { ItemRepository } from "@entities/item/services/itemRepository"
 import { EItemType } from "@entities/item/schemas/EItemType"
+import { JobProcessorService } from "@infrastructure/jobs/services/jobProcessorService"
 import { StorageService } from "@infrastructure/storage/services/storageService"
 import { Types } from "mongoose"
 
@@ -190,7 +193,8 @@ describe("CollectionController", () => {
       expect.stringContaining("/collections/" + collectionId + "/poster/"),
     )
     const firstPath = new URL(firstDetails.posterUrl ?? "").pathname.slice(1)
-    expect(await app.get(StorageService).isExists(firstPath)).toBe(true)
+    const storage = app.get(StorageService)
+    expect(await storage.isExists(firstPath)).toBe(true)
     expect((await upload(owner.headers)).statusCode).toBe(204)
     const secondDetails = (
       await app.inject({ method: "GET", url })
@@ -199,7 +203,18 @@ describe("CollectionController", () => {
       expect.stringContaining("/collections/" + collectionId + "/poster/"),
     )
     expect(secondDetails.posterUrl).not.toBe(firstDetails.posterUrl)
-    expect(await app.get(StorageService).isExists(firstPath)).toBe(false)
+
+    const { worker } = app.get(JobProcessorService)
+    worker.resume()
+    try {
+      const deadline = Date.now() + 10_000
+      while (Date.now() < deadline && (await storage.isExists(firstPath))) {
+        await setTimeout(25)
+      }
+      expect(await storage.isExists(firstPath)).toBe(false)
+    } finally {
+      await worker.pause()
+    }
   })
 
   it("создаёт минимальную подборку с автором из cookie и значениями по умолчанию", async () => {

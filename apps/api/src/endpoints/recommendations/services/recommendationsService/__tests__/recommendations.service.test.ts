@@ -85,6 +85,8 @@ describe("RecommendationsService", () => {
       .mockResolvedValue(7.25)
     const readPopularItemIds = jest.fn<ItemRepository["readPopularItemIds"]>()
     const readNewItemIds = jest.fn<ItemRepository["readNewItemIds"]>()
+    const readFallbackItemSources =
+      jest.fn<ItemRepository["readFallbackItemSources"]>()
     const readPosterCardsByIds =
       jest.fn<ItemRepository["readPosterCardsByIds"]>()
     const readRecommendationPosterCards =
@@ -96,6 +98,7 @@ describe("RecommendationsService", () => {
     const itemRepository = {
       readPopularItemIds,
       readNewItemIds,
+      readFallbackItemSources,
       readPosterCardsByIds,
       readRecommendationPosterCards,
     } as unknown as ItemRepository
@@ -132,6 +135,7 @@ describe("RecommendationsService", () => {
       readAverage,
       readPopularItemIds,
       readNewItemIds,
+      readFallbackItemSources,
       readPosterCardsByIds,
       readRecommendationPosterCards,
       cache,
@@ -234,8 +238,7 @@ describe("RecommendationsService", () => {
     const {
       service,
       signToken,
-      readPopularItemIds,
-      readNewItemIds,
+      readFallbackItemSources,
       readPosterCardsByIds,
     } = setup()
     const first = new Types.ObjectId()
@@ -258,8 +261,10 @@ describe("RecommendationsService", () => {
         ],
       },
     ] satisfies Awaited<ReturnType<ItemRepository["readPosterCardsByIds"]>>
-    readPopularItemIds.mockResolvedValue([first, last])
-    readNewItemIds.mockResolvedValue([missing])
+    readFallbackItemSources.mockResolvedValue({
+      popular: [first, last],
+      newReleases: [missing],
+    })
     readPosterCardsByIds.mockResolvedValue(cards)
 
     await expect(
@@ -274,8 +279,7 @@ describe("RecommendationsService", () => {
       signToken,
       userId,
       session,
-      readPopularItemIds,
-      readNewItemIds,
+      readFallbackItemSources,
       readRecommendationPosterCards,
       cacheSet,
     } = setup()
@@ -283,8 +287,8 @@ describe("RecommendationsService", () => {
     const filter = { types: [type] }
     const popular = Array.from({ length: 23 }, () => new Types.ObjectId())
     const newRelease = new Types.ObjectId()
-    readPopularItemIds.mockResolvedValue(popular)
-    readNewItemIds.mockResolvedValue([newRelease, popular[0]])
+    const newReleases = [newRelease, popular[0]]
+    readFallbackItemSources.mockResolvedValue({ popular, newReleases })
     const excluded = new Set<string>()
     readRecommendationPosterCards.mockImplementation(async ({ ids }) => {
       return ids
@@ -311,7 +315,10 @@ describe("RecommendationsService", () => {
 
     excluded.add(popular[9].toHexString())
     const replacement = new Types.ObjectId()
-    readPopularItemIds.mockResolvedValue([replacement])
+    readFallbackItemSources.mockResolvedValue({
+      popular: [replacement],
+      newReleases,
+    })
     const second = await service.readFallbackPage(token, {
       cursor: first.nextCursor,
       limit: 10,
@@ -337,7 +344,7 @@ describe("RecommendationsService", () => {
     })
     expect(third.items.map((item) => item._id)).toEqual(popular.slice(19))
     expect(third).toMatchObject({ count: 4, nextCursor: null })
-    expect(readPopularItemIds).toHaveBeenCalledTimes(1)
+    expect(readFallbackItemSources).toHaveBeenCalledTimes(1)
     expect(cacheSet).toHaveBeenCalledTimes(1)
     expect(cacheSet).toHaveBeenCalledWith(
       expect.any(String),
@@ -352,22 +359,21 @@ describe("RecommendationsService", () => {
       popular[0],
     ])
     expect(fresh).toMatchObject({ count: 3, nextCursor: null })
-    expect(readPopularItemIds).toHaveBeenCalledTimes(2)
+    expect(readFallbackItemSources).toHaveBeenCalledTimes(2)
   })
 
   it("отклоняет курсор другого размера порции и сообщает об исчезнувшем списке без повторной сборки", async () => {
     const {
       service,
       signToken,
-      readPopularItemIds,
-      readNewItemIds,
+      readFallbackItemSources,
       readRecommendationPosterCards,
       cache,
     } = setup()
-    readPopularItemIds.mockResolvedValue(
-      Array.from({ length: 11 }, () => new Types.ObjectId()),
-    )
-    readNewItemIds.mockResolvedValue([])
+    readFallbackItemSources.mockResolvedValue({
+      popular: Array.from({ length: 11 }, () => new Types.ObjectId()),
+      newReleases: [],
+    })
     readRecommendationPosterCards.mockResolvedValue([])
     const token = await signToken()
     const filter = { types: [EItemType.MOVIE] }
@@ -391,7 +397,7 @@ describe("RecommendationsService", () => {
         filter,
       }),
     ).rejects.toThrow(RecommendationCursorExpiredError)
-    expect(readPopularItemIds).toHaveBeenCalledTimes(1)
+    expect(readFallbackItemSources).toHaveBeenCalledTimes(1)
     expect(readRecommendationPosterCards).toHaveBeenCalledTimes(1)
   })
 
@@ -401,16 +407,15 @@ describe("RecommendationsService", () => {
       signToken,
       session,
       userId,
-      readPopularItemIds,
-      readNewItemIds,
+      readFallbackItemSources,
       readRecommendationPosterCards,
     } = setup()
     const movies = Array.from({ length: 13 }, () => new Types.ObjectId())
     const games = Array.from({ length: 2 }, () => new Types.ObjectId())
-    readPopularItemIds.mockImplementation(async ({ type }) =>
-      type === EItemType.MOVIE ? movies : games,
-    )
-    readNewItemIds.mockResolvedValue([])
+    readFallbackItemSources.mockImplementation(async ({ type }) => ({
+      popular: type === EItemType.MOVIE ? movies : games,
+      newReleases: [],
+    }))
     readRecommendationPosterCards.mockImplementation(async ({ ids }) =>
       ids.map((_id) => ({
         _id,
@@ -464,7 +469,7 @@ describe("RecommendationsService", () => {
     await expect(service.readFallbackPage(token, props)).rejects.toThrow(
       BadRequestException,
     )
-    expect(readPopularItemIds).toHaveBeenCalledTimes(2)
+    expect(readFallbackItemSources).toHaveBeenCalledTimes(2)
     expect(readRecommendationPosterCards).toHaveBeenCalledTimes(2)
   })
 

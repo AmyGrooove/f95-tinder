@@ -20,6 +20,7 @@ import { CollectionEndpointModule } from "@endpoints/collection/collection.modul
 import { CollectionRatingsInitializationService } from "@endpoints/collection/services/collectionRatingsInitializationService"
 import { TagCollectionsInitializationService } from "@endpoints/collection/services/tagCollectionsInitializationService"
 import { AuthModule } from "@endpoints/auth/auth.module"
+import { JobsEndpointModule } from "@endpoints/jobs/jobs.module"
 import { UserEndpointModule } from "@endpoints/user/user.module"
 import { UserItemEndpointModule } from "@endpoints/userItem/userItem.module"
 import { SearchEndpointModule } from "@endpoints/search/search.module"
@@ -129,6 +130,7 @@ const createTestApplication = async (search?: {
       imports: [
         AuthModule,
         AccountModule,
+        JobsEndpointModule,
         UserEndpointModule,
         UserItemEndpointModule,
         CollectionEndpointModule,

@@ -41,7 +41,7 @@ const createRecommendationEligibilityPipeline = (
     return null
   }
 
-  const pipeline = new AggregationBuilder()
+  const pipeline = AggregationBuilder.forLookup()
   const isRatingFiltered = !isUndefined(min) || !isUndefined(max)
 
   if (!isUndefined(ratingMode) || isRatingFiltered) {

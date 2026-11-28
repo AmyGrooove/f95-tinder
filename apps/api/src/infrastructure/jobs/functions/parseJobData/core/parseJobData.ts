@@ -35,6 +35,9 @@ const parseJobData = (value: unknown): IJobData => {
     payload: value.payload,
     retryDelays: value.retryDelays,
     cancellationState: value.cancellationState,
+    ...("ownerUserId" in value && isString(value.ownerUserId)
+      ? { ownerUserId: value.ownerUserId }
+      : {}),
   }
 }
 

@@ -15,7 +15,7 @@
       "apps/api/docs/product/foundations/dataStructure.md",
       "apps/api/docs/product/foundations/catalogKeys.md",
       "apps/api/docs/product/foundations/recommendations.md",
-      "apps/api/agents/data-access.md"
+      "apps/api/agents/dataAccess.md"
     ],
     "verification": "Текущие локальные production-файлы и документы прочитаны, включая существующие staged изменения; БД и runtime не проверялись"
   },

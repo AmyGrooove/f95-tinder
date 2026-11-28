@@ -13,6 +13,7 @@ import { SearchEndpointModule } from "@endpoints/search/search.module"
 import { TagEndpointModule } from "@endpoints/tag/tag.module"
 import { FactEndpointModule } from "@endpoints/fact/fact.module"
 import { HomeEndpointModule } from "@endpoints/home/home.module"
+import { JobsEndpointModule } from "@endpoints/jobs/jobs.module"
 
 import { ItemModule } from "@entities/item/item.module"
 import { CollectionModule } from "@entities/collection/collection.module"
@@ -81,6 +82,7 @@ import { AppController } from "./controllers/appController"
     TagEndpointModule,
     FactEndpointModule,
     HomeEndpointModule,
+    JobsEndpointModule,
   ],
   controllers: [AppController],
   providers: [

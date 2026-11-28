@@ -1,19 +1,24 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from hashlib import sha256
+import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import numpy as np
 from bson import BSON, ObjectId
 from bson.raw_bson import RawBSONDocument
-from pymongo import MongoClient, WriteConcern
+from pymongo import WriteConcern
+from pymongo.database import Database
+from pymongo.read_concern import ReadConcern
 
 from dataset import TrainingDataset
-from settings import CF_NEIGHBORS, CF_SHRINK
+from settings import ALS_PARAMETERS, CF_NEIGHBORS, CF_SHRINK
 from training import TrainedModels
 
 
 MODEL_FORMAT_VERSION = 1
+TRAINING_REVISION = 1
 MAX_BSON_SIZE = 16 * 1024 * 1024
 MODEL_COLLECTION = "RecommendationModel"
 
@@ -24,8 +29,36 @@ class ModelArtifact:
     bson: bytes
 
 
+def fingerprint_dataset(dataset: TrainingDataset, source: str) -> str:
+    digest = sha256(json.dumps({
+        "format": MODEL_FORMAT_VERSION,
+        "revision": TRAINING_REVISION,
+        "source": source,
+        "cf": [CF_NEIGHBORS, CF_SHRINK],
+        "als": ALS_PARAMETERS,
+        "items": [item.id for item in dataset.items],
+        "users": dataset.user_ids,
+    }, sort_keys=True).encode())
+    for array in (dataset.matrix.indptr, dataset.matrix.indices):
+        digest.update(np.asarray(array, dtype="<i8").tobytes())
+    return digest.hexdigest()
+
+
+def read_latest_fingerprint(database: Database) -> str | None:
+    collection = database.get_collection(MODEL_COLLECTION, read_concern=ReadConcern("majority"))
+    model = collection.find_one(
+        {}, {"trainingFingerprint": 1}, sort=[("createdAt", -1), ("_id", -1)]
+    )
+    return model.get("trainingFingerprint") if model is not None else None
+
+
 def create_model_artifact(
-    dataset: TrainingDataset, models: TrainedModels
+    dataset: TrainingDataset,
+    models: TrainedModels,
+    *,
+    source: str,
+    fingerprint: str,
+    snapshot_started_at: datetime,
 ) -> ModelArtifact:
     model_id = ObjectId()
     created_at = datetime.now(timezone.utc)
@@ -34,6 +67,8 @@ def create_model_artifact(
     document = {
         "_id": model_id,
         "formatVersion": MODEL_FORMAT_VERSION,
+        "trainingSource": source,
+        "trainingFingerprint": fingerprint,
         "itemIds": [item.id for item in dataset.items],
         "itemCF": {
             "maxNeighbors": CF_NEIGHBORS,
@@ -49,7 +84,7 @@ def create_model_artifact(
             "itemFactors": np.asarray(als.item_factors, dtype="<f4").tobytes(),
         },
         "popularity": np.asarray(models.popularity, dtype="<f4").tobytes(),
-        "createdAt": created_at,
+        "createdAt": snapshot_started_at,
         "updatedAt": created_at,
     }
     payload = BSON.encode(document)
@@ -77,9 +112,8 @@ def write_model_file(artifact: ModelArtifact, directory: Path) -> Path:
     return destination
 
 
-def save_model_to_mongo(artifact: ModelArtifact, mongo_url: str) -> None:
-    with MongoClient(mongo_url, timeoutMS=15_000) as client:
-        collection = client.get_default_database().get_collection(
-            MODEL_COLLECTION, write_concern=WriteConcern(w="majority")
-        )
-        collection.insert_one(RawBSONDocument(artifact.bson))
+def save_model_to_mongo(artifact: ModelArtifact, database: Database) -> None:
+    collection = database.get_collection(
+        MODEL_COLLECTION, write_concern=WriteConcern(w="majority")
+    )
+    collection.insert_one(RawBSONDocument(artifact.bson))

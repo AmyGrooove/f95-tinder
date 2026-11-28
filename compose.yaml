@@ -13,13 +13,27 @@ x-dependency-healthcheck: &dependency-healthcheck
 services:
   mongo:
     image: mongo:8.0-noble
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "127.0.0.1:27017:27017"
     volumes:
       - mongo-data:/data/db
     healthcheck:
       <<: *dependency-healthcheck
-      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping: 1}).ok ? 0 : 1)"]
+      test:
+        - CMD
+        - mongosh
+        - mongodb://127.0.0.1:27017/admin?directConnection=true
+        - --quiet
+        - --eval
+        - >-
+          try {
+            rs.status();
+          } catch (error) {
+            if (error.code !== 94) throw error;
+            rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "mongo:27017" }] });
+          }
+          quit(db.hello().isWritablePrimary ? 0 : 1);
 
   redis:
     image: redis:8.10-alpine
@@ -78,6 +92,28 @@ services:
     depends_on:
       garage:
         condition: service_healthy
+
+  recommendation-trainer:
+    <<: &recommendation-trainer
+      image: bisky-recommendation-trainer:local
+      build:
+        context: ./apps/api
+        dockerfile: tools/recommendationTrainer/Dockerfile
+      init: true
+      environment:
+        MONGO_URL: "${RECOMMENDATION_MONGO_URL:-mongodb://mongo:27017/bisky?replicaSet=rs0&directConnection=true}"
+      depends_on:
+        mongo:
+          condition: service_healthy
+      cpus: 1.0
+      mem_limit: 1g
+    profiles: ["trainer"]
+
+  recommendation-trainer-scheduler:
+    <<: *recommendation-trainer
+    profiles: ["recommendations"]
+    command: ["python", "schedule.py"]
+    restart: unless-stopped
 
 configs:
   garage-config:

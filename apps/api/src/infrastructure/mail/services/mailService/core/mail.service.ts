@@ -13,7 +13,7 @@ import { DICTIONARY } from "@shared/static/DICTIONARY"
 class MailService {
   constructor(private readonly jobService: JobService) {}
 
-  async send(options: ISendMailOptions) {
+  async send(options: ISendMailOptions, ownerUserId?: string) {
     this.validateOptions(options)
 
     const payload = {
@@ -26,7 +26,9 @@ class MailService {
         isBuffer: Buffer.isBuffer(attachment.content),
       })),
     }
-    const id = await this.jobService.add(SEND_MAIL_JOB, payload)
+    const id = isNil(ownerUserId)
+      ? await this.jobService.add(SEND_MAIL_JOB, payload)
+      : await this.jobService.add(SEND_MAIL_JOB, payload, { ownerUserId })
 
     return { id, status: "queued" } satisfies IMailDeliveryResult
   }

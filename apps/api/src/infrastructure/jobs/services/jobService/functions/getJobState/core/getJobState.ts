@@ -1,11 +1,14 @@
-import type { Job } from "bullmq"
+import type { Job, JobState } from "bullmq"
 
 import { JOB_CANCELLED_RESULT } from "../../../../../static/JOB_CANCELLED_RESULT"
 import type { IJobData } from "../../../../../types/IJobData"
 import { DICTIONARY } from "@shared/static/DICTIONARY"
 
-const getJobState = async (job: Job, data: IJobData) => {
-  const state = await job.getState()
+const getJobState = async (
+  job: Job,
+  data: Pick<IJobData, "cancellationState"> & { bullState?: JobState },
+) => {
+  const state = data.bullState ?? (await job.getState())
 
   if (state === "failed") {
     return "failed"

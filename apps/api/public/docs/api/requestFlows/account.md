@@ -170,7 +170,7 @@ JWT проверяется до чтения. Пароли — минимум 8 
 
 ## POST /account/credentialSetup
 
-Начать привязку email и пароля к аккаунту, созданному по секретному коду. **Пример:** `POST /account/credentialSetup`, `{"email":"reader@example.com","password":"example-password","accessCode":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`, access cookie. **Ответ:** 204 без тела после постановки письма в очередь.
+Начать привязку email и пароля к аккаунту, созданному по секретному коду. **Пример:** `POST /account/credentialSetup`, `{"email":"reader@example.com","password":"example-password","accessCode":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`, access cookie. **Ответ:** 204 без тела с заголовком `Job-Id` для [чтения статуса](jobs.md#job-status).
 
 ```mermaid
 flowchart TD
@@ -179,8 +179,8 @@ flowchart TD
     A(["POST /account/credentialSetup"]):::http --> B[("Прочитать User и активную UserSession")]:::data
     B --> C["Проверить секретный код, свободный email и паузу повторной отправки"]:::action
     C --> D[("Сохранить подтверждение и cooldown — Redis")]:::data
-    D --> Q{{"Добавить mail.send в очередь"}}:::queue
-    Q -->|Поставлено| R(["204 — письмо поставлено в очередь"]):::http
+    D --> Q{{"Добавить mail.send с владельцем"}}:::queue
+    Q -->|Поставлено| R(["204 — Job-Id в заголовке"]):::http
     Q -.-> J[["Джоба отправки письма"]]:::job
     J --> X[/"Передать письмо в Resend"/]:::external
     Q -->|Ошибка постановки| F[("Условно удалить своё подтверждение и cooldown")]:::data
@@ -217,7 +217,7 @@ flowchart TD
 
 ## POST /account/emailChange
 
-Запросить смену email у аккаунта с паролем. **Пример:** `POST /account/emailChange`, `{"email":"new-reader@example.com","currentPassword":"example-password"}`, access cookie. **Ответ:** 204 без тела после постановки письма на новый email.
+Запросить смену email у аккаунта с паролем. **Пример:** `POST /account/emailChange`, `{"email":"new-reader@example.com","currentPassword":"example-password"}`, access cookie. **Ответ:** 204 без тела с заголовком `Job-Id` для [чтения статуса](jobs.md#job-status).
 
 ```mermaid
 flowchart TD
@@ -226,8 +226,8 @@ flowchart TD
     A(["POST /account/emailChange"]):::http --> B[("Прочитать User и активную UserSession")]:::data
     B --> C["Проверить пароль, свободный email и cooldown"]:::action
     C --> D[("Сохранить подтверждение и cooldown — Redis")]:::data
-    D --> Q{{"Добавить mail.send в очередь"}}:::queue
-    Q -->|Поставлено| R(["204 — письмо поставлено в очередь"]):::http
+    D --> Q{{"Добавить mail.send с владельцем"}}:::queue
+    Q -->|Поставлено| R(["204 — Job-Id в заголовке"]):::http
     Q -.-> J[["Джоба отправки письма"]]:::job
     J --> X[/"Передать письмо в Resend"/]:::external
     Q -->|Ошибка постановки| F[("Условно удалить своё подтверждение и cooldown")]:::data

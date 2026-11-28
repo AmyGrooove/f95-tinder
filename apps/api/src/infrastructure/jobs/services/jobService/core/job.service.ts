@@ -42,6 +42,9 @@ class JobService {
         payload,
         retryDelays: definition.retryDelays,
         cancellationState: "none",
+        ...(isNil(options?.ownerUserId)
+          ? {}
+          : { ownerUserId: options.ownerUserId }),
       } satisfies IJobData<TPayload>,
       {
         attempts: definition.retryDelays.length + 1,
@@ -63,8 +66,25 @@ class JobService {
   }
 
   async get(id: string) {
+    const bullState = await this.jobsQueue.getJobState(id)
+
+    if (bullState === "unknown") {
+      return null
+    }
+
     const job = await this.jobsQueue.getJob(id)
-    return isNil(job) ? null : this.toDetails(job)
+
+    if (isNil(job)) {
+      return null
+    }
+
+    const data = parseJobData(job.data)
+    const state = await getJobState(job, { ...data, bullState })
+
+    return {
+      ...createJobDetails(job, { state, name: job.name }),
+      ...(isNil(data.ownerUserId) ? {} : { ownerUserId: data.ownerUserId }),
+    }
   }
 
   async list<TPayload>(

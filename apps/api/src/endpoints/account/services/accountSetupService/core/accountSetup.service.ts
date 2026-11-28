@@ -148,11 +148,16 @@ class AccountSetupService {
     }
 
     try {
-      await this.mailService.send({
-        to: body.email,
-        subject: DICTIONARY.account.setupMailSubject,
-        text: `${DICTIONARY.account.setupMailText} ${code}\n${DICTIONARY.account.setupMailExpiration}`,
-      })
+      const { id } = await this.mailService.send(
+        {
+          to: body.email,
+          subject: DICTIONARY.account.setupMailSubject,
+          text: `${DICTIONARY.account.setupMailText} ${code}\n${DICTIONARY.account.setupMailExpiration}`,
+        },
+        userId,
+      )
+
+      return id
     } catch (error) {
       try {
         await this.redis.eval(ACCOUNT_CONFIRMATION.discardScript, {

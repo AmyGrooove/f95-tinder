@@ -1,7 +1,9 @@
-import { Injectable } from "@nestjs/common"
+import { Inject, Injectable } from "@nestjs/common"
 import type { Types } from "mongoose"
 
 import { RecommendationCandidatesService } from "@endpoints/recommendations/services/recommendationCandidatesService"
+import { ManualRecommendationCandidatesService } from "@endpoints/recommendations/services/manualRecommendationCandidatesService"
+import type { IRecommendationTagPreference } from "@endpoints/recommendations/services/recommendationPreferencesService"
 import type {
   IReadRecommendationCandidatesProps,
   IRecommendationCandidateContext,
@@ -14,6 +16,9 @@ import type { IRecommendationSourceCandidate } from "../types/IRecommendationSou
 
 @Injectable()
 class FallbackRecommendationsService {
+  @Inject(ManualRecommendationCandidatesService)
+  private readonly manualService: ManualRecommendationCandidatesService
+
   constructor(
     private readonly candidatesService: RecommendationCandidatesService,
   ) {}
@@ -24,9 +29,14 @@ class FallbackRecommendationsService {
     options: {
       personal?: readonly IRecommendationSourceCandidate[]
       plannedIds?: ReadonlySet<string>
+      profile?: readonly IRecommendationTagPreference[]
     } = {},
   ) {
-    const { personal = [], plannedIds = new Set<string>() } = options
+    const {
+      personal = [],
+      plannedIds = new Set<string>(),
+      profile = [],
+    } = options
 
     const { maxItemsPerType, sourceOrder, personalSourceOrder } =
       FALLBACK_RECOMMENDATIONS_SETTINGS
@@ -34,33 +44,52 @@ class FallbackRecommendationsService {
     const { popular, newReleases } =
       await this.candidatesService.readFallbackItemSources(context, query)
 
-    const { rankOffset, plannedBonus } = RECOMMENDATION_RANKING_SETTINGS
+    const manual =
+      profile.length === 0
+        ? undefined
+        : await this.manualService.readCandidates({
+            context,
+            query: props,
+            profile,
+            candidateIds: [
+              ...popular,
+              ...newReleases,
+              ...personal.map(({ itemId }) => itemId),
+            ],
+            isRatingRequired: personal.length === 0,
+          })
+    const { rankOffset, plannedBonus, manualWeight, manualSlotInterval } =
+      RECOMMENDATION_RANKING_SETTINGS
     const rankCandidates = (
       candidates: readonly IRecommendationSourceCandidate[],
     ) =>
       candidates
         .map((candidate) => {
           const { itemId, score, bonus = 0 } = candidate
+          const id = itemId.toHexString()
+          const baseScore =
+            score * (1 + Math.max(bonus, plannedIds.has(id) ? plannedBonus : 0))
 
           return {
             itemId,
+            baseScore,
             score:
-              score *
-              (1 +
-                Math.max(
-                  bonus,
-                  plannedIds.has(itemId.toHexString()) ? plannedBonus : 0,
-                )),
+              (rankOffset + 1) * baseScore +
+              manualWeight * (manual?.scores.get(id) ?? 0),
           }
         })
-        .sort((left, right) => right.score - left.score)
+        .sort((left, right) =>
+          right.score === left.score
+            ? right.baseScore - left.baseScore
+            : right.score - left.score,
+        )
         .map((candidate) => {
           const { itemId } = candidate
 
           return itemId
         })
     const rankBaseCandidates = (ids: Types.ObjectId[]) =>
-      plannedIds.size === 0
+      plannedIds.size === 0 && (manual?.scores.size ?? 0) === 0
         ? ids
         : rankCandidates(
             ids.map((itemId, index) => ({
@@ -68,10 +97,42 @@ class FallbackRecommendationsService {
               score: 1 / (rankOffset + index + 1),
             })),
           )
+    const ranked = {
+      personal: rankCandidates(personal),
+      popular: rankBaseCandidates(popular),
+      newReleases: rankBaseCandidates(newReleases),
+    }
+    const manualItems = manual?.items ?? []
+    const reserved = new Set<string>()
+    if (manualItems.length > 0) {
+      const baseIds = new Set(
+        Object.values(ranked).flatMap((ids) =>
+          ids.map((id) => id.toHexString()),
+        ),
+      )
+      let limit = Math.min(
+        manualItems.length,
+        Math.floor(maxItemsPerType / manualSlotInterval),
+      )
+      for (const item of manualItems.slice(0, limit)) {
+        reserved.add(item.toHexString())
+      }
+      const reservedIds = [...reserved]
+      while (
+        limit * manualSlotInterval >
+        baseIds.size +
+          reservedIds.slice(0, limit).filter((id) => !baseIds.has(id)).length
+      ) {
+        limit -= 1
+      }
+      for (const id of reservedIds.slice(limit)) {
+        reserved.delete(id)
+      }
+    }
     const sources = {
-      personal: rankCandidates(personal).values(),
-      popular: rankBaseCandidates(popular).values(),
-      newReleases: rankBaseCandidates(newReleases).values(),
+      personal: ranked.personal.values(),
+      popular: ranked.popular.values(),
+      newReleases: ranked.newReleases.values(),
     }
     const pattern = personal.length === 0 ? sourceOrder : personalSourceOrder
     const backupOrder =
@@ -80,11 +141,14 @@ class FallbackRecommendationsService {
         : (["personal", "newReleases", "popular"] as const)
     const seen = new Set<string>()
     const items: Types.ObjectId[] = []
+    const manualCandidates = manualItems
+      .filter((id) => reserved.has(id.toHexString()))
+      .values()
     const takeNext = (source: IterableIterator<Types.ObjectId>) => {
       for (const itemId of source) {
         const key = itemId.toHexString()
 
-        if (!seen.has(key)) {
+        if (!seen.has(key) && !reserved.has(key)) {
           seen.add(key)
 
           return itemId
@@ -96,7 +160,11 @@ class FallbackRecommendationsService {
 
     for (let index = 0; index < maxItemsPerType; index += 1) {
       const source = pattern[index % pattern.length]
-      let itemId = takeNext(sources[source])
+      const manualItem =
+        (index + 1) % manualSlotInterval === 0
+          ? manualCandidates.next().value
+          : undefined
+      let itemId = manualItem ?? takeNext(sources[source])
 
       for (const other of backupOrder) {
         if (!isUndefined(itemId)) {
