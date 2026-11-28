@@ -17,27 +17,19 @@ import { USER_ITEM_LIBRARY_STATUSES } from "@entities/userItem/static/USER_ITEM_
 import { InfrastructureConfigService } from "@infrastructure/config/services/configService"
 import { MongoTransactionService } from "@infrastructure/database/services/mongoTransactionService"
 import { LoggerService } from "@infrastructure/logger/services/loggerService"
+import { isArray } from "@shared/functions/checks/isArray"
+import { isString } from "@shared/functions/checks/isString"
 
+import { normalizeLibraryActivityState } from "../functions/normalizeLibraryActivityState"
 import { LIBRARY_ACTIVITY_SCRIPTS } from "../static/LIBRARY_ACTIVITY_SCRIPTS"
 import type {
   ILibraryActivityChange,
-  ILibraryActivityState,
   IPendingLibraryActivity,
 } from "../types/ILibraryActivityChange"
 
 const WINDOW_MS = 5 * 60 * 1000
 const LEASE_MS = 60 * 1000
 const FLUSH_BATCH_SIZE = 50
-
-const normalizeState = (state: ILibraryActivityState | null) => {
-  return state === null
-    ? null
-    : {
-        status: state.status,
-        rating: state.rating ?? null,
-        isFavorite: state.isFavorite === true,
-      }
-}
 
 @Injectable()
 class LibraryActivityService implements OnModuleInit, OnModuleDestroy {
@@ -71,8 +63,8 @@ class LibraryActivityService implements OnModuleInit, OnModuleDestroy {
     session: ClientSession,
   ) {
     const { user, item } = change
-    const before = normalizeState(change.before)
-    const after = normalizeState(change.after)
+    const before = normalizeLibraryActivityState(change.before)
+    const after = normalizeLibraryActivityState(change.after)
     const isChanged =
       before?.status !== after?.status ||
       before?.rating !== after?.rating ||
@@ -114,13 +106,13 @@ class LibraryActivityService implements OnModuleInit, OnModuleDestroy {
         arguments: [String(FLUSH_BATCH_SIZE), String(LEASE_MS)],
       })
 
-      if (!Array.isArray(records)) {
+      if (!isArray(records)) {
         throw new Error(DICTIONARY.userActivity.invalidPendingEvents)
       }
 
       const results = await Promise.allSettled(
         records.map(async (record: unknown) => {
-          if (typeof record !== "string") {
+          if (!isString(record)) {
             throw new Error(DICTIONARY.userActivity.invalidPendingEvent)
           }
 

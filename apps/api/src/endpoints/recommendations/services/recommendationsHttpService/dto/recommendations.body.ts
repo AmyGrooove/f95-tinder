@@ -1,39 +1,24 @@
-import { ApiPropertyOptional, PickType } from "@nestjs/swagger"
-import { Type } from "class-transformer"
-import { IsObject, ValidateIf, ValidateNested } from "class-validator"
+import { PickType } from "@nestjs/swagger"
 
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
+import { EItemType } from "@entities/item/schemas/EItemType"
 import { ValueFilterProperty } from "@entities/shared/decorators/ValueFilterProperty"
 import { QueryFieldsDto } from "@entities/shared/dto/query/queryFields.dto"
-import { isUndefined } from "@shared/functions/checks/isUndefined"
 import type { ValueFilter } from "@entities/shared/types/ValueFilter"
+import { USER_ITEM_LIBRARY_STATUSES } from "@entities/userItem/static/USER_ITEM_LIBRARY_STATUSES"
 
-class RecommendationsFilterDto extends PickType(QueryFieldsDto, [
-  "types",
-  "statuses",
-]) {
-  @ApiPropertyOptional({
+class RecommendationsBodyDto extends PickType(QueryFieldsDto, ["cursor"]) {
+  @ValueFilterProperty({ values: Object.values(EItemType) })
+  types?: ValueFilter<EItemType>
+
+  @ValueFilterProperty({
     description: SWAGGER_DICTIONARY.recommendations.statuses,
+    values: [...USER_ITEM_LIBRARY_STATUSES, "outside"],
   })
-  declare statuses?: QueryFieldsDto["statuses"]
+  statuses?: QueryFieldsDto["statuses"]
 
-  @ValueFilterProperty({ maxGroups: 10 })
-  tags?: ValueFilter<string>[]
-}
-
-class RecommendationsBodyDto extends PickType(QueryFieldsDto, [
-  "limit",
-  "cursor",
-]) {
-  @ApiPropertyOptional({ default: 20 })
-  declare limit?: QueryFieldsDto["limit"]
-
-  @ApiPropertyOptional({ type: RecommendationsFilterDto })
-  @ValidateIf((_object, value: unknown) => !isUndefined(value))
-  @IsObject()
-  @Type(() => RecommendationsFilterDto)
-  @ValidateNested()
-  filter?: RecommendationsFilterDto
+  @ValueFilterProperty({})
+  tags?: ValueFilter<string>
 }
 
 export { RecommendationsBodyDto }

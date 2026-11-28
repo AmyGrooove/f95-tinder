@@ -1,8 +1,7 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose"
 
-import { checkIsArrayWithoutNil } from "../functions/checks/checkIsArrayWithoutNil"
 import { EMediaSource } from "./EMediaSource"
-import { CATALOG_MEDIA_TYPES, EMediaType } from "./EMediaType"
+import { EMediaType } from "./EMediaType"
 
 @Schema({ _id: false, id: false, timestamps: false })
 class MediaSrc {
@@ -29,11 +28,4 @@ class MediaSrc {
 
 const MediaSrcSchema = SchemaFactory.createForClass(MediaSrc)
 
-const checkIsCatalogMedia = (value: MediaSrc[]) => {
-  return (
-    checkIsArrayWithoutNil(value) &&
-    value.every(({ type }) => CATALOG_MEDIA_TYPES.includes(type))
-  )
-}
-
-export { checkIsCatalogMedia, MediaSrc, MediaSrcSchema }
+export { MediaSrc, MediaSrcSchema }

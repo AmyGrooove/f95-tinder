@@ -21,6 +21,9 @@ class UserCollection extends MongoEntity {
   @Prop({ type: Boolean, required: true, default: false })
   isFavorite: boolean
 
+  @Prop({ type: Boolean, required: true, default: false })
+  isFollowed: boolean
+
   @Prop({
     type: Number,
     default: null,
@@ -34,7 +37,7 @@ class UserCollection extends MongoEntity {
 
 type TCreateUserCollection = TCreateEntity<
   UserCollection,
-  "isFavorite" | "rating" | "isHidden"
+  "isFavorite" | "isFollowed" | "rating" | "isHidden"
 >
 
 const UserCollectionSchema = SchemaFactory.createForClass(UserCollection)

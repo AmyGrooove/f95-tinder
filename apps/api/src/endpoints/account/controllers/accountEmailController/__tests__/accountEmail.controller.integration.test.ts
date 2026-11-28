@@ -14,7 +14,7 @@ describe("AccountEmailController", () => {
     const { app, mail } = getTestApplication()
     const response = await app.inject({
       method: "POST",
-      url: "/account/email",
+      url: "/account/emailChange",
       headers: { ...account.headers, origin: "https://foreign.example" },
       payload: { email: "new@example.com", currentPassword: account.password },
     })
@@ -28,7 +28,7 @@ describe("AccountEmailController", () => {
     const key = `bisky-test:account:email:{${user._id.toHexString()}}`
     const requested = await app.inject({
       method: "POST",
-      url: "/account/email",
+      url: "/account/emailChange",
       headers,
       payload: { email: "  NEW@EXAMPLE.COM  ", currentPassword: password },
     })
@@ -48,7 +48,7 @@ describe("AccountEmailController", () => {
     const code = readConfirmationCode()
     const confirmed = await app.inject({
       method: "PATCH",
-      url: "/account/email",
+      url: "/account/emailChange",
       headers,
       payload: { code },
     })
@@ -65,7 +65,7 @@ describe("AccountEmailController", () => {
     })
     const repeated = await app.inject({
       method: "PATCH",
-      url: "/account/email",
+      url: "/account/emailChange",
       headers,
       payload: { code },
     })
@@ -77,7 +77,7 @@ describe("AccountEmailController", () => {
     const { user, headers, password } = await createAccount("password")
     const requested = await app.inject({
       method: "POST",
-      url: "/account/email",
+      url: "/account/emailChange",
       headers,
       payload: { email: "new@example.com", currentPassword: password },
     })
@@ -85,7 +85,7 @@ describe("AccountEmailController", () => {
     const code = readConfirmationCode()
     const rejected = await app.inject({
       method: "PATCH",
-      url: "/account/email",
+      url: "/account/emailChange",
       headers,
       payload: { code: code === "000000" ? "000001" : "000000" },
     })
@@ -96,7 +96,7 @@ describe("AccountEmailController", () => {
     ).toMatchObject({ email: user.email })
     const confirmed = await app.inject({
       method: "PATCH",
-      url: "/account/email",
+      url: "/account/emailChange",
       headers,
       payload: { code },
     })
@@ -108,7 +108,7 @@ describe("AccountEmailController", () => {
     const { user, headers } = await createAccount("password")
     const response = await app.inject({
       method: "POST",
-      url: "/account/email",
+      url: "/account/emailChange",
       headers,
       payload: { email: "new@example.com", currentPassword: "wrong-password" },
     })
@@ -133,7 +133,7 @@ describe("AccountEmailController", () => {
       const users = connection.collection<User>("User")
       const requested = await app.inject({
         method: "POST",
-        url: "/account/email",
+        url: "/account/emailChange",
         headers,
         payload: { email: "new@example.com", currentPassword: password },
       })
@@ -161,7 +161,7 @@ describe("AccountEmailController", () => {
       const before = await users.find({}).toArray()
       const response = await app.inject({
         method: "PATCH",
-        url: "/account/email",
+        url: "/account/emailChange",
         headers,
         payload: { code },
       })
@@ -185,7 +185,7 @@ describe("AccountEmailController", () => {
       const key = `bisky-test:account:email:{${user._id.toHexString()}}`
       const requested = await app.inject({
         method: "POST",
-        url: "/account/email",
+        url: "/account/emailChange",
         headers,
         payload: { email: "new@example.com", currentPassword: password },
       })
@@ -198,7 +198,7 @@ describe("AccountEmailController", () => {
         for (let attempt = 0; attempt < 3; attempt += 1) {
           const response = await app.inject({
             method: "PATCH",
-            url: "/account/email",
+            url: "/account/emailChange",
             headers,
             payload: { code: code === "000000" ? "000001" : "000000" },
           })
@@ -209,7 +209,7 @@ describe("AccountEmailController", () => {
       expect(await redis.exists(key)).toBe(0)
       const response = await app.inject({
         method: "PATCH",
-        url: "/account/email",
+        url: "/account/emailChange",
         headers,
         payload: { code },
       })
@@ -228,7 +228,7 @@ describe("AccountEmailController", () => {
     const { headers, password } = await createAccount("password")
     const response = await app.inject({
       method: "POST",
-      url: "/account/email",
+      url: "/account/emailChange",
       headers,
       payload: { email: existing.user.email, currentPassword: password },
     })
@@ -238,13 +238,13 @@ describe("AccountEmailController", () => {
   })
 
   it.each(["POST", "PATCH"] as const)(
-    "возвращает 409 для ненастроенного аккаунта при %s /account/email",
+    "возвращает 409 для ненастроенного аккаунта при %s /account/emailChange",
     async (method) => {
       const { app, mail } = getTestApplication()
       const { headers, password } = await createAccount()
       const response = await app.inject({
         method,
-        url: "/account/email",
+        url: "/account/emailChange",
         headers,
         payload:
           method === "POST"
@@ -262,7 +262,7 @@ describe("AccountEmailController", () => {
     const { headers, password } = await createAccount("password")
     const request = {
       method: "POST" as const,
-      url: "/account/email",
+      url: "/account/emailChange",
       headers,
       payload: { email: "new@example.com", currentPassword: password },
     }
@@ -283,7 +283,7 @@ describe("AccountEmailController", () => {
       .mockRejectedValueOnce(new Error("Тестовый сбой почты"))
     const request = {
       method: "POST" as const,
-      url: "/account/email",
+      url: "/account/emailChange",
       headers,
       payload: { email: "new@example.com", currentPassword: password },
     }
@@ -307,11 +307,11 @@ describe("AccountEmailController", () => {
   })
 
   it.each(["POST", "PATCH"] as const)(
-    "возвращает 401 без cookies для %s /account/email",
+    "возвращает 401 без cookies для %s /account/emailChange",
     async (method) => {
       const response = await getTestApplication().app.inject({
         method,
-        url: "/account/email",
+        url: "/account/emailChange",
         headers: { origin: "http://localhost" },
         payload:
           method === "POST"
@@ -339,7 +339,7 @@ describe("AccountEmailController", () => {
       const { user, headers, password } = await createAccount("password")
       const response = await app.inject({
         method: "POST",
-        url: "/account/email",
+        url: "/account/emailChange",
         headers,
         payload: {
           email: "new@example.com",
@@ -379,7 +379,7 @@ describe("AccountEmailController", () => {
       const { headers } = await createAccount("password")
       const response = await app.inject({
         method: "PATCH",
-        url: "/account/email",
+        url: "/account/emailChange",
         headers,
         payload,
       })

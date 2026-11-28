@@ -1,4 +1,4 @@
-import { checkIsNonNegativeSafeInteger } from "@entities/shared/functions/checks/checkIsNonNegativeSafeInteger"
+import { isNonNegativeSafeInteger } from "@shared/functions/checks/isNonNegativeSafeInteger"
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose"
 
 @Schema({
@@ -11,7 +11,7 @@ class UserItemStatusCounts {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   planned: number
 
@@ -19,7 +19,7 @@ class UserItemStatusCounts {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   inProgress: number
 
@@ -27,7 +27,7 @@ class UserItemStatusCounts {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   onHold: number
 
@@ -35,7 +35,7 @@ class UserItemStatusCounts {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   completed: number
 
@@ -43,7 +43,7 @@ class UserItemStatusCounts {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   dropped: number
 }

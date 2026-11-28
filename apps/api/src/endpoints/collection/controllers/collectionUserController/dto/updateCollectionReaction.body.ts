@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from "@nestjs/swagger"
 import { IsBoolean, IsInt, Max, Min, ValidateIf } from "class-validator"
 
+import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 import { isNil } from "@shared/functions/checks/isNil"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
 
@@ -9,6 +10,14 @@ class UpdateCollectionReactionBodyDto {
   @ValidateIf((_object, value: unknown) => !isUndefined(value))
   @IsBoolean()
   isFavorite?: boolean
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description: SWAGGER_DICTIONARY.collection.updateIsFollowed,
+  })
+  @ValidateIf((_object, value: unknown) => !isUndefined(value))
+  @IsBoolean()
+  isFollowed?: boolean
 
   @ApiPropertyOptional({
     type: Number,

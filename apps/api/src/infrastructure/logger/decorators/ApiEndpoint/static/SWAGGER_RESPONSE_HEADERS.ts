@@ -2,41 +2,34 @@ import type { ApiResponseOptions } from "@nestjs/swagger"
 
 import { SWAGGER_DICTIONARY } from "@shared/static/SWAGGER_DICTIONARY"
 
-const { headers } = SWAGGER_DICTIONARY
-
-const noStore = {
-  "Cache-Control": {
-    description: headers.cacheControl,
-    schema: { type: "string", enum: ["no-store"] },
-  },
-} satisfies NonNullable<ApiResponseOptions["headers"]>
+import { SWAGGER_NO_STORE_HEADER } from "./SWAGGER_NO_STORE_HEADER"
 
 const SWAGGER_RESPONSE_HEADERS = {
-  noStore,
+  noStore: SWAGGER_NO_STORE_HEADER,
   jsonQuery: {
-    ...noStore,
+    ...SWAGGER_NO_STORE_HEADER,
     "Accept-Query": {
-      description: headers.acceptQuery,
+      description: SWAGGER_DICTIONARY.headers.acceptQuery,
       schema: { type: "string", enum: ["application/json"] },
     },
   },
   rateLimit: {
     "X-RateLimit-Limit": {
-      description: headers.rateLimit,
+      description: SWAGGER_DICTIONARY.headers.rateLimit,
       schema: { type: "integer", minimum: 1 },
     },
     "X-RateLimit-Remaining": {
-      description: headers.rateRemaining,
+      description: SWAGGER_DICTIONARY.headers.rateRemaining,
       schema: { type: "integer", minimum: 0 },
     },
     "X-RateLimit-Reset": {
-      description: headers.rateReset,
+      description: SWAGGER_DICTIONARY.headers.rateReset,
       schema: { type: "integer", minimum: -1 },
     },
   },
   retryAfter: {
     "Retry-After": {
-      description: headers.retryAfter,
+      description: SWAGGER_DICTIONARY.headers.retryAfter,
       schema: { type: "integer", minimum: -1 },
     },
   },

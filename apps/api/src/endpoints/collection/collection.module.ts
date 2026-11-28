@@ -7,6 +7,7 @@ import { ItemModule } from "@entities/item/item.module"
 import { UserModule } from "@entities/user/user.module"
 import { SiteStatsModule } from "@entities/siteStats/siteStats.module"
 import { UserCollectionModule } from "@entities/userCollection/userCollection.module"
+import { UserActivityModule } from "@entities/userActivity/userActivity.module"
 import { AuthModule } from "@endpoints/auth/auth.module"
 import { DatabaseModule } from "@infrastructure/database/database.module"
 import { CacheModule } from "@infrastructure/cache/cache.module"
@@ -20,6 +21,7 @@ import { CollectionReadController } from "@endpoints/collection/controllers/coll
 import { CollectionService } from "@endpoints/collection/services/collectionService"
 import { CollectionPosterEventsService } from "@endpoints/collection/services/collectionPosterEventsService"
 import { CollectionPosterCleanupService } from "@endpoints/collection/services/collectionPosterCleanupService"
+import { CollectionRatingsInitializationService } from "@endpoints/collection/services/collectionRatingsInitializationService"
 import { CollectionUserService } from "@endpoints/collection/services/collectionUserService"
 import { CollectionContentService } from "@endpoints/collection/services/collectionContentService"
 import { CollectionAuthService } from "@endpoints/collection/services/collectionAuthService"
@@ -36,6 +38,7 @@ import { SynchronizeTagCollectionsJobHandler } from "@endpoints/collection/servi
     UserModule,
     SiteStatsModule,
     UserCollectionModule,
+    UserActivityModule,
     AuthModule,
     DatabaseModule,
     CacheModule,
@@ -53,6 +56,7 @@ import { SynchronizeTagCollectionsJobHandler } from "@endpoints/collection/servi
     CollectionService,
     CollectionPosterEventsService,
     CollectionPosterCleanupService,
+    CollectionRatingsInitializationService,
     CollectionUserService,
     CollectionContentService,
     TagCollectionsInitializationService,

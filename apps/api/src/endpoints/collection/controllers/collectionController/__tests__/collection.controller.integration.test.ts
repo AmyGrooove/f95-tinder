@@ -17,10 +17,10 @@ import { createCollection } from "@endpoints/collection/__tests__/functions/crea
 describe("CollectionController", () => {
   it("отклоняет JSON вместо multipart на маршруте загрузки постера", async () => {
     const { app } = getTestApplication()
-    const { owner, collection } = await createCollection()
+    const { owner, collectionId } = await createCollection()
     const response = await app.inject({
       method: "PUT",
-      url: "/collections/" + collection.id + "/poster",
+      url: "/collections/" + collectionId + "/poster",
       headers: owner.headers,
       payload: { image: "invalid" },
     })
@@ -32,7 +32,7 @@ describe("CollectionController", () => {
     const { app, connection } = getTestApplication()
     const {
       owner,
-      collection,
+      collectionId,
       first,
       second,
       firstGroupId,
@@ -44,7 +44,7 @@ describe("CollectionController", () => {
       title: { ru: "Новый фильм", en: null },
     })
     const groupId = new Types.ObjectId().toHexString()
-    const url = "/collections/" + collection.id
+    const url = "/collections/" + collectionId
     const response = await app.inject({
       method: "PATCH",
       url,
@@ -76,19 +76,19 @@ describe("CollectionController", () => {
     expect(response.statusCode).toBe(204)
     expect(response.body).toBe("")
     const details = await app.inject({ method: "GET", url })
+    expect(details.headers["collection-version"]).toBe("1")
     expect(details.json()).toMatchObject({
-      version: 1,
       blocks: [
-        { id: groupId },
-        { id: textId, content: { ru: "Вступление" } },
-        { id: secondGroupId },
+        { blockId: groupId },
+        { blockId: textId, content: { ru: "Вступление" } },
+        { blockId: secondGroupId },
       ],
     })
     expect(
       await connection
         .collection<ItemCollection>("ItemCollection")
         .find({
-          collectionId: new Types.ObjectId(collection.id),
+          collectionId: new Types.ObjectId(collectionId),
         })
         .sort({ position: 1 })
         .toArray(),
@@ -110,11 +110,11 @@ describe("CollectionController", () => {
 
   it("откатывает изменения при ссылке на удаляемый якорь", async () => {
     const { app, connection } = getTestApplication()
-    const { owner, collection, first, second, secondGroupId } =
+    const { owner, collectionId, first, second, secondGroupId } =
       await createCollection()
     const response = await app.inject({
       method: "PATCH",
-      url: "/collections/" + collection.id,
+      url: "/collections/" + collectionId,
       headers: owner.headers,
       payload: {
         version: 0,
@@ -135,7 +135,7 @@ describe("CollectionController", () => {
     expect(
       await connection
         .collection("Collection")
-        .findOne({ _id: new Types.ObjectId(collection.id) }),
+        .findOne({ _id: new Types.ObjectId(collectionId) }),
     ).toMatchObject({
       version: 0,
       title: { ru: "Подборка" },
@@ -147,7 +147,7 @@ describe("CollectionController", () => {
 
   it("загружает и заменяет обложку автора через multipart", async () => {
     const { app } = getTestApplication()
-    const { owner, collection } = await createCollection()
+    const { owner, collectionId } = await createCollection()
     const outsider = await createAccount()
     const image = await sharp({
       create: { width: 2, height: 2, channels: 3, background: "#123456" },
@@ -164,7 +164,7 @@ describe("CollectionController", () => {
       image,
       Buffer.from("\r\n--" + boundary + "--\r\n"),
     ])
-    const url = "/collections/" + collection.id
+    const url = "/collections/" + collectionId
     const upload = (headers: Record<string, string>, body = payload) =>
       app.inject({
         method: "PUT",
@@ -186,25 +186,19 @@ describe("CollectionController", () => {
     const firstDetails = (
       await app.inject({ method: "GET", url })
     ).json<CollectionResponseDto>()
-    const firstPath = new URL(firstDetails.media[0]?.src ?? "").pathname.slice(
-      1,
+    expect(firstDetails.posterUrl).toEqual(
+      expect.stringContaining("/collections/" + collectionId + "/poster/"),
     )
-    expect(firstDetails.media).toEqual([
-      {
-        src: expect.stringContaining(
-          "/collections/" + collection.id + "/poster/",
-        ),
-        type: "poster",
-        language: null,
-      },
-    ])
+    const firstPath = new URL(firstDetails.posterUrl ?? "").pathname.slice(1)
     expect(await app.get(StorageService).isExists(firstPath)).toBe(true)
     expect((await upload(owner.headers)).statusCode).toBe(204)
     const secondDetails = (
       await app.inject({ method: "GET", url })
     ).json<CollectionResponseDto>()
-    expect(secondDetails.media).toHaveLength(1)
-    expect(secondDetails.media[0]?.src).not.toBe(firstDetails.media[0]?.src)
+    expect(secondDetails.posterUrl).toEqual(
+      expect.stringContaining("/collections/" + collectionId + "/poster/"),
+    )
+    expect(secondDetails.posterUrl).not.toBe(firstDetails.posterUrl)
     expect(await app.get(StorageService).isExists(firstPath)).toBe(false)
   })
 
@@ -220,38 +214,41 @@ describe("CollectionController", () => {
 
     expect(response.statusCode).toBe(201)
     expect(response.headers["cache-control"]).toBe("no-store")
-    const created = response.json<{ id: string }>()
-    expect(created).toEqual({ id: expect.any(String) })
+    const created = response.json<{ collectionId: string }>()
+    expect(created).toEqual({ collectionId: expect.any(String) })
     const read = await app.inject({
       method: "GET",
-      url: "/collections/" + created.id,
+      url: "/collections/" + created.collectionId,
     })
     expect(read.statusCode).toBe(200)
     const result = read.json<CollectionResponseDto>()
+    expect(read.headers["collection-version"]).toBe("0")
     expect(result).toEqual({
-      id: expect.any(String),
       author: {
-        id: user._id.toHexString(),
-        avatar: null,
+        userId: user._id.toHexString(),
+        username: user.username,
+        avatarUrl: null,
         displayName: user.displayName,
       },
-      version: 0,
+      isSiteCollection: false,
       type: "custom",
       title: { ru: null, en: "Collection" },
       description: { ru: null, en: null },
       blocks: [],
-      media: [],
-      itemCount: 0,
-      ratingAverage: null,
-      ratingsCount: 0,
-      favoritesCount: 0,
+      posterUrl: null,
+      summary: {
+        itemCount: 0,
+        ratingAverage: null,
+        ratingsCount: 0,
+        favoritesCount: 0,
+      },
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     })
     expect(
       await connection
         .collection<Collection>("Collection")
-        .findOne({ _id: new Types.ObjectId(result.id) }),
+        .findOne({ _id: new Types.ObjectId(created.collectionId) }),
     ).toMatchObject({ author: user._id, version: 0, deletedAt: null })
     expect(await connection.collection("ItemCollection").countDocuments()).toBe(
       0,
@@ -262,6 +259,7 @@ describe("CollectionController", () => {
   it("атомарно создаёт блоки и состав, нормализует заметку без изменения библиотеки", async () => {
     const { connection } = getTestApplication()
     const {
+      collectionId,
       collection,
       owner,
       first,
@@ -270,16 +268,16 @@ describe("CollectionController", () => {
       textId,
       secondGroupId,
     } = await createCollection()
-    expect(collection.blocks.map((block) => block.id)).toEqual([
+    expect(collection.blocks.map((block) => block.blockId)).toEqual([
       firstGroupId,
       textId,
       secondGroupId,
     ])
-    expect(collection.author?.id).toBe(owner.user._id.toHexString())
+    expect(collection.author?.userId).toBe(owner.user._id.toHexString())
     expect(collection).not.toHaveProperty("items")
     const memberships = await connection
       .collection<ItemCollection>("ItemCollection")
-      .find({ collectionId: new Types.ObjectId(collection.id) })
+      .find({ collectionId: new Types.ObjectId(collectionId) })
       .sort({ position: -1 })
       .toArray()
     expect(memberships).toMatchObject([
@@ -378,7 +376,7 @@ describe("CollectionController", () => {
     const { app, connection } = getTestApplication()
     const {
       owner,
-      collection,
+      collectionId,
       first,
       second,
       firstGroupId,
@@ -387,7 +385,7 @@ describe("CollectionController", () => {
     } = await createCollection()
     const response = await app.inject({
       method: "PATCH",
-      url: `/collections/${collection.id}`,
+      url: `/collections/${collectionId}`,
       headers: owner.headers,
       payload: {
         version: 0,
@@ -415,19 +413,19 @@ describe("CollectionController", () => {
     expect(response.headers["cache-control"]).toBe("no-store")
     const read = await app.inject({
       method: "GET",
-      url: "/collections/" + collection.id,
+      url: "/collections/" + collectionId,
     })
     expect(
-      read.json<CollectionResponseDto>().blocks.map((block) => block.id),
+      read.json<CollectionResponseDto>().blocks.map((block) => block.blockId),
     ).toEqual([secondGroupId, textId, firstGroupId])
     expect(
       await connection
         .collection<Collection>("Collection")
-        .findOne({ _id: new Types.ObjectId(collection.id) }),
+        .findOne({ _id: new Types.ObjectId(collectionId) }),
     ).toMatchObject({ version: 1, title: { ru: null, en: "Updated" } })
     const memberships = await connection
       .collection<ItemCollection>("ItemCollection")
-      .find({ collectionId: new Types.ObjectId(collection.id) })
+      .find({ collectionId: new Types.ObjectId(collectionId) })
       .toArray()
     expect(memberships).toHaveLength(1)
     expect(memberships[0]).toMatchObject({
@@ -440,12 +438,12 @@ describe("CollectionController", () => {
 
   it("удаляет состав удаляемой группы и добавляет новый блок", async () => {
     const { app, connection } = getTestApplication()
-    const { owner, collection, firstGroupId, textId, secondGroupId, first } =
+    const { owner, collectionId, firstGroupId, textId, secondGroupId, first } =
       await createCollection()
     const newId = new Types.ObjectId().toHexString()
     const response = await app.inject({
       method: "PATCH",
-      url: `/collections/${collection.id}`,
+      url: `/collections/${collectionId}`,
       headers: owner.headers,
       payload: {
         version: 0,
@@ -459,10 +457,10 @@ describe("CollectionController", () => {
     expect(response.body).toBe("")
     const read = await app.inject({
       method: "GET",
-      url: "/collections/" + collection.id,
+      url: "/collections/" + collectionId,
     })
     expect(
-      read.json<CollectionResponseDto>().blocks.map((block) => block.id),
+      read.json<CollectionResponseDto>().blocks.map((block) => block.blockId),
     ).toEqual([newId, textId, secondGroupId])
     expect(
       await connection
@@ -489,13 +487,13 @@ describe("CollectionController", () => {
     "отклоняет некорректное обновление без изменения БД: %j",
     async (payload) => {
       const { app, connection } = getTestApplication()
-      const { collection, owner } = await createCollection()
+      const { collectionId, owner } = await createCollection()
       const before = await connection
         .collection("Collection")
-        .findOne({ _id: new Types.ObjectId(collection.id) })
+        .findOne({ _id: new Types.ObjectId(collectionId) })
       const response = await app.inject({
         method: "PATCH",
-        url: `/collections/${collection.id}`,
+        url: `/collections/${collectionId}`,
         headers: owner.headers,
         payload,
       })
@@ -503,17 +501,17 @@ describe("CollectionController", () => {
       expect(
         await connection
           .collection("Collection")
-          .findOne({ _id: new Types.ObjectId(collection.id) }),
+          .findOne({ _id: new Types.ObjectId(collectionId) }),
       ).toEqual(before)
     },
   )
 
   it("при конфликте версии не меняет метаданные и состав", async () => {
     const { app, connection } = getTestApplication()
-    const { collection, owner, first } = await createCollection()
+    const { collectionId, owner, first } = await createCollection()
     const response = await app.inject({
       method: "PATCH",
-      url: `/collections/${collection.id}`,
+      url: `/collections/${collectionId}`,
       headers: owner.headers,
       payload: {
         version: 1,
@@ -525,7 +523,7 @@ describe("CollectionController", () => {
     expect(
       await connection
         .collection<Collection>("Collection")
-        .findOne({ _id: new Types.ObjectId(collection.id) }),
+        .findOne({ _id: new Types.ObjectId(collectionId) }),
     ).toMatchObject({ version: 0, title: { ru: "Подборка" } })
     expect(await connection.collection("ItemCollection").countDocuments()).toBe(
       2,
@@ -534,12 +532,12 @@ describe("CollectionController", () => {
 
   it("при параллельном PATCH одной версии сохраняет только одно изменение", async () => {
     const { app, connection } = getTestApplication()
-    const { collection, owner } = await createCollection()
+    const { collectionId, owner } = await createCollection()
     const responses = await Promise.all(
       ["Первый", "Второй"].map(async (title) => {
         return app.inject({
           method: "PATCH",
-          url: `/collections/${collection.id}`,
+          url: `/collections/${collectionId}`,
           headers: owner.headers,
           payload: { version: 0, title: { ru: title } },
         })
@@ -555,7 +553,7 @@ describe("CollectionController", () => {
     expect(
       await connection
         .collection<Collection>("Collection")
-        .findOne({ _id: new Types.ObjectId(collection.id) }),
+        .findOne({ _id: new Types.ObjectId(collectionId) }),
     ).toMatchObject({
       version: 1,
       title: { ru: ["Первый", "Второй"][success] },
@@ -564,16 +562,16 @@ describe("CollectionController", () => {
 
   it("считает отсутствующую сохранённую версию нулевой и обновляет её до 1", async () => {
     const { app, connection } = getTestApplication()
-    const { collection, owner } = await createCollection()
+    const { collectionId, owner } = await createCollection()
     await connection
       .collection("Collection")
       .updateOne(
-        { _id: new Types.ObjectId(collection.id) },
+        { _id: new Types.ObjectId(collectionId) },
         { $unset: { version: "" } },
       )
     const response = await app.inject({
       method: "PATCH",
-      url: `/collections/${collection.id}`,
+      url: `/collections/${collectionId}`,
       headers: owner.headers,
       payload: { version: 0, media: [] },
     })
@@ -582,22 +580,22 @@ describe("CollectionController", () => {
     expect(
       await connection
         .collection("Collection")
-        .findOne({ _id: new Types.ObjectId(collection.id) }),
+        .findOne({ _id: new Types.ObjectId(collectionId) }),
     ).toMatchObject({ version: 1 })
   })
 
   it("возвращает конфликт при достижении предельной версии", async () => {
     const { app, connection } = getTestApplication()
-    const { collection, owner } = await createCollection()
+    const { collectionId, owner } = await createCollection()
     await connection
       .collection("Collection")
       .updateOne(
-        { _id: new Types.ObjectId(collection.id) },
+        { _id: new Types.ObjectId(collectionId) },
         { $set: { version: Number.MAX_SAFE_INTEGER } },
       )
     const response = await app.inject({
       method: "PATCH",
-      url: `/collections/${collection.id}`,
+      url: `/collections/${collectionId}`,
       headers: owner.headers,
       payload: { version: Number.MAX_SAFE_INTEGER, title: { ru: "Нельзя" } },
     })
@@ -605,7 +603,7 @@ describe("CollectionController", () => {
     expect(
       await connection
         .collection("Collection")
-        .findOne({ _id: new Types.ObjectId(collection.id) }),
+        .findOne({ _id: new Types.ObjectId(collectionId) }),
     ).toMatchObject({
       version: Number.MAX_SAFE_INTEGER,
       title: { ru: "Подборка" },
@@ -616,7 +614,7 @@ describe("CollectionController", () => {
     "запрещает изменение подборки сайта и удалённой подборки при %s",
     async (method) => {
       const { app, connection } = getTestApplication()
-      const { collection, owner } = await createCollection()
+      const { collectionId, owner } = await createCollection()
       for (const changes of [
         { author: null },
         { author: owner.user._id, deletedAt: new Date() },
@@ -624,12 +622,12 @@ describe("CollectionController", () => {
         await connection
           .collection("Collection")
           .updateOne(
-            { _id: new Types.ObjectId(collection.id) },
+            { _id: new Types.ObjectId(collectionId) },
             { $set: changes },
           )
         const response = await app.inject({
           method,
-          url: `/collections/${collection.id}`,
+          url: `/collections/${collectionId}`,
           headers: owner.headers,
           ...(method === "PATCH" ? { payload: { version: 0, media: [] } } : {}),
         })
@@ -640,10 +638,10 @@ describe("CollectionController", () => {
 
   it.each([null, "   "])("явно очищает заметку значением %j", async (note) => {
     const { app, connection } = getTestApplication()
-    const { collection, owner, first } = await createCollection()
+    const { collectionId, owner, first } = await createCollection()
     const response = await app.inject({
       method: "PATCH",
-      url: `/collections/${collection.id}`,
+      url: `/collections/${collectionId}`,
       headers: owner.headers,
       payload: {
         version: 0,
@@ -654,7 +652,7 @@ describe("CollectionController", () => {
     expect(response.body).toBe("")
     expect(
       await connection.collection("ItemCollection").findOne({
-        collectionId: new Types.ObjectId(collection.id),
+        collectionId: new Types.ObjectId(collectionId),
         item: first._id,
       }),
     ).toMatchObject({ note: null })
@@ -662,10 +660,10 @@ describe("CollectionController", () => {
 
   it("при отсутствующем Item откатывает обновление подборки", async () => {
     const { app, connection } = getTestApplication()
-    const { collection, owner, firstGroupId } = await createCollection()
+    const { collectionId, owner, firstGroupId } = await createCollection()
     const response = await app.inject({
       method: "PATCH",
-      url: `/collections/${collection.id}`,
+      url: `/collections/${collectionId}`,
       headers: owner.headers,
       payload: {
         version: 0,
@@ -684,7 +682,7 @@ describe("CollectionController", () => {
     expect(
       await connection
         .collection<Collection>("Collection")
-        .findOne({ _id: new Types.ObjectId(collection.id) }),
+        .findOne({ _id: new Types.ObjectId(collectionId) }),
     ).toMatchObject({ version: 0, title: { ru: "Подборка" } })
     expect(await connection.collection("ItemCollection").countDocuments()).toBe(
       2,
@@ -695,11 +693,11 @@ describe("CollectionController", () => {
     "возвращает 404 для чужой подборки при %s",
     async (method) => {
       const { app, connection } = getTestApplication()
-      const { collection } = await createCollection()
+      const { collectionId } = await createCollection()
       const { headers } = await createAccount()
       const response = await app.inject({
         method,
-        url: `/collections/${collection.id}`,
+        url: `/collections/${collectionId}`,
         headers,
         ...(method === "PATCH" ? { payload: { version: 0, media: [] } } : {}),
       })
@@ -707,24 +705,24 @@ describe("CollectionController", () => {
       expect(
         await connection
           .collection<Collection>("Collection")
-          .findOne({ _id: new Types.ObjectId(collection.id) }),
+          .findOne({ _id: new Types.ObjectId(collectionId) }),
       ).toMatchObject({ version: 0, deletedAt: null })
     },
   )
 
   it("мягко удаляет подборку, сохраняя Item, состав и реакции, повторное удаление возвращает 404", async () => {
     const { app, connection } = getTestApplication()
-    const { collection, owner } = await createCollection()
+    const { collectionId, owner } = await createCollection()
     const favorite = await app.inject({
       method: "PATCH",
-      url: `/collections/${collection.id}/user`,
+      url: `/collections/${collectionId}/user`,
       headers: owner.headers,
       payload: { isFavorite: true },
     })
     expect(favorite.statusCode).toBe(204)
     const response = await app.inject({
       method: "DELETE",
-      url: `/collections/${collection.id}`,
+      url: `/collections/${collectionId}`,
       headers: owner.headers,
     })
     expect(response.statusCode).toBe(204)
@@ -733,7 +731,7 @@ describe("CollectionController", () => {
     expect(
       await connection
         .collection<Collection>("Collection")
-        .findOne({ _id: new Types.ObjectId(collection.id) }),
+        .findOne({ _id: new Types.ObjectId(collectionId) }),
     ).toMatchObject({ deletedAt: expect.any(Date) })
     expect(await connection.collection("ItemCollection").countDocuments()).toBe(
       2,
@@ -746,7 +744,7 @@ describe("CollectionController", () => {
       (
         await app.inject({
           method: "DELETE",
-          url: `/collections/${collection.id}`,
+          url: `/collections/${collectionId}`,
           headers: owner.headers,
         })
       ).statusCode,
@@ -757,9 +755,9 @@ describe("CollectionController", () => {
     "проверяет авторизацию, CSRF и ObjectId для %s",
     async (method) => {
       const { app } = getTestApplication()
-      const { collection, owner } = await createCollection()
+      const { collectionId, owner } = await createCollection()
       const url =
-        method === "POST" ? "/collections" : `/collections/${collection.id}`
+        method === "POST" ? "/collections" : `/collections/${collectionId}`
       const payload =
         method === "POST"
           ? { title: { ru: "Тест" } }

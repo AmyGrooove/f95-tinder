@@ -1,4 +1,6 @@
 import { isNil } from '@shared/functions/checks/isNil'
+import { isString } from '@shared/functions/checks/isString'
+
 import type { TCnValue } from '../types/TCnValue'
 
 const cn = (...classNames: TCnValue[]) => {
@@ -7,7 +9,7 @@ const cn = (...classNames: TCnValue[]) => {
       return []
     }
 
-    if (typeof className === 'string') {
+    if (isString(className)) {
       return [className]
     }
 

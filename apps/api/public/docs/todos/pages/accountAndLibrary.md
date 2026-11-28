@@ -26,9 +26,9 @@ OAuth, удаление аккаунта и настройки уведомле�
 
 ## Профиль и библиотека
 
-- [ ] `PROFILE-01`: [GET /users/:id](../../api/requestFlows/userItems.md#user-profile) выдаёт публичные поля профиля. Уточнить источник фона.
-- [x] `PROFILE-02`: [GET /users/:id](../../api/requestFlows/userItems.md#user-profile) выдаёт дату регистрации, распределение по пяти статусам, число оценённых и избранных.
-- [ ] `PROFILE-03`: [QUERY /profile/:userId/history](../../api/requestFlows/profile.md#profile-history) выдаёт последние действия и историю новых событий любого профиля, в том числе гостям. Определить срок хранения и поведение истории при удалении UserItem.
+- [ ] `PROFILE-01`: [GET /users/:userId](../../api/requestFlows/userItems.md#user-profile) выдаёт публичные поля профиля. Уточнить источник фона.
+- [x] `PROFILE-02`: [GET /users/:userId](../../api/requestFlows/userItems.md#user-profile) выдаёт дату регистрации, роль, последнюю известную дату активности по сессиям, распределение по пяти статусам и число избранных.
+- [ ] `PROFILE-03`: [QUERY /users/:userId/activity](../../api/requestFlows/profile.md#profile-history) выдаёт последние действия и историю новых событий любого профиля, в том числе гостям. Определить срок хранения и поведение истории при удалении UserItem.
 
 Вкладки используют `LIB-02`, редактор владельца использует `LIB-01`. Вкладки созданных и избранных коллекций в своём и чужом профиле ожидают публичной выдачи.
 

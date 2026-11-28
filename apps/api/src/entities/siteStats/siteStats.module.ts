@@ -8,6 +8,11 @@ import {
   SiteRatingsStatsSchema,
 } from "./schemas/siteRatingsStats.schema"
 import { SiteRatingsStatsRepository } from "@entities/siteStats/services/siteRatingsStatsRepository"
+import {
+  SiteCollectionRatingsStats,
+  SiteCollectionRatingsStatsSchema,
+} from "./schemas/siteCollectionRatingsStats.schema"
+import { SiteCollectionRatingsStatsRepository } from "./services/siteCollectionRatingsStatsRepository"
 
 @Module({
   imports: [
@@ -21,12 +26,17 @@ import { SiteRatingsStatsRepository } from "@entities/siteStats/services/siteRat
             schema: SiteRatingsStatsSchema,
             value: ESiteStatsKey.RATINGS,
           },
+          {
+            name: SiteCollectionRatingsStats.name,
+            schema: SiteCollectionRatingsStatsSchema,
+            value: ESiteStatsKey.COLLECTION_RATINGS,
+          },
         ],
       },
     ]),
   ],
-  providers: [SiteRatingsStatsRepository],
-  exports: [SiteRatingsStatsRepository],
+  providers: [SiteRatingsStatsRepository, SiteCollectionRatingsStatsRepository],
+  exports: [SiteRatingsStatsRepository, SiteCollectionRatingsStatsRepository],
 })
 class SiteStatsModule {}
 

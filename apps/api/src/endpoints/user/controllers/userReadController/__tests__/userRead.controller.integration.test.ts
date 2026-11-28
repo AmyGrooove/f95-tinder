@@ -10,7 +10,7 @@ import { EUserItemStatus } from "@entities/userItem/schemas/EUserItemStatus"
 
 describe("UserReadController", () => {
   const libraryUrl = (id: Types.ObjectId) =>
-    `/users/${id.toHexString()}/library`
+    `/users/${id.toHexString()}/library/items`
 
   const query = (
     user: Types.ObjectId,
@@ -45,7 +45,7 @@ describe("UserReadController", () => {
     ).toBe(400)
   })
 
-  it("показывает ID записи и краткий прогресс только владельцу с действующей сессией", async () => {
+  it("публично показывает краткий прогресс владельца и добавляет реакцию зрителя с действующей сессией", async () => {
     const { app, connection } = getTestApplication()
     const owner = await createAccount()
     const other = await createAccount()
@@ -77,28 +77,36 @@ describe("UserReadController", () => {
       },
     ])
     const publicCard = {
-      id: item._id.toHexString(),
+      itemId: item._id.toHexString(),
       type: EItemType.MOVIE,
       title: { ru: "Фильм", en: null },
-      media: [],
-      status: EUserItemStatus.IN_PROGRESS,
-      rating: 8,
-      ratingAverage: null,
-      movieDuration: null,
-      isFavorite: true,
-      userItemId: null,
-      progress: null,
+      posterUrl: null,
+      owner: {
+        status: EUserItemStatus.IN_PROGRESS,
+        rating: 8,
+        isFavorite: true,
+        userItemId: entryId.toHexString(),
+        progress: { value: 35, unit: "minute" },
+      },
+      details: { movie: null, series: null, game: null },
+      viewer: null,
     }
     const personal = await query(owner.user._id, {}, owner.headers)
     expect(personal.statusCode).toBe(200)
     expect(personal.headers["accept-query"]).toBe("application/json")
     expect(personal.headers["cache-control"]).toBe("no-store")
     expect(personal.json()).toEqual({
+      items: [publicCard],
+      nextCursor: null,
+    })
+
+    const otherViewer = await query(owner.user._id, {}, other.headers)
+    expect(otherViewer.statusCode).toBe(200)
+    expect(otherViewer.json()).toEqual({
       items: [
         {
           ...publicCard,
-          userItemId: entryId.toHexString(),
-          progress: { value: 35, unit: "minute" },
+          viewer: { status: EUserItemStatus.PLANNED, rating: null },
         },
       ],
       nextCursor: null,
@@ -106,7 +114,6 @@ describe("UserReadController", () => {
 
     for (const headers of [
       undefined,
-      other.headers,
       { cookie: "__Host-accessToken=invalid" },
     ]) {
       const response = await query(owner.user._id, {}, headers)
@@ -114,16 +121,16 @@ describe("UserReadController", () => {
       expect(response.json()).toEqual({ items: [publicCard], nextCursor: null })
     }
     const sessions = connection.collection("UserSession")
-    await sessions.deleteOne({ _id: owner.session._id })
-    const revoked = await query(owner.user._id, {}, owner.headers)
+    await sessions.deleteOne({ _id: other.session._id })
+    const revoked = await query(owner.user._id, {}, other.headers)
     expect(revoked.statusCode).toBe(200)
     expect(revoked.json()).toEqual({ items: [publicCard], nextCursor: null })
 
     await sessions.insertOne({
-      ...owner.session,
+      ...other.session,
       expiresAt: new Date(Date.now() - 1000),
     })
-    const expired = await query(owner.user._id, {}, owner.headers)
+    const expired = await query(owner.user._id, {}, other.headers)
     expect(expired.statusCode).toBe(200)
     expect(expired.json()).toEqual({ items: [publicCard], nextCursor: null })
     expect(await connection.collection("UserItem").countDocuments()).toBe(2)
@@ -133,13 +140,13 @@ describe("UserReadController", () => {
     const { app, connection } = getTestApplication()
     const { user } = await createAccount()
     const items = await app.get(ItemRepository).bulk.createMany(
-      Array.from({ length: 15 }, (_item, index) => ({
+      Array.from({ length: 25 }, (_item, index) => ({
         type: EItemType.MOVIE,
         title: { ru: String(index).padStart(2, "0"), en: null },
       })),
     )
-    const visibleItems = items.slice(0, 11)
-    const [activeSkip, expiredSkip, blocked, deleted] = items.slice(11)
+    const visibleItems = items.slice(0, 21)
+    const [activeSkip, expiredSkip, blocked, deleted] = items.slice(21)
     await connection
       .collection("Item")
       .updateOne({ _id: deleted._id }, { $set: { deletedAt: new Date() } })
@@ -169,17 +176,19 @@ describe("UserReadController", () => {
         ...record,
       })),
     )
-    const body = { limit: 10, sort: "title" }
+    const body = { sorting: { sort: "title" } }
     const first = await query(user._id, body)
     expect(first.statusCode).toBe(200)
     const page = first.json<UserLibraryResponseDto>()
     const ids = visibleItems.map(({ _id }) => _id.toHexString())
-    expect(page.items.map(({ id }) => id)).toEqual(ids.slice(0, 10))
+    expect(page.items.map(({ itemId }) => itemId)).toEqual(ids.slice(0, 20))
     expect(page.nextCursor).toEqual(expect.any(String))
     const second = await query(user._id, { ...body, cursor: page.nextCursor })
     expect(second.statusCode).toBe(200)
     const continuation = second.json<UserLibraryResponseDto>()
-    expect(continuation.items.map(({ id }) => id)).toEqual(ids.slice(10))
+    expect(continuation.items.map(({ itemId }) => itemId)).toEqual(
+      ids.slice(20),
+    )
     expect(continuation.nextCursor).toBeNull()
   })
 

@@ -3,16 +3,20 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common"
-import { Types } from "mongoose"
+import { mongo } from "mongoose"
+import type { Types } from "mongoose"
 
+import { EUserActivityType } from "@entities/userActivity/schemas/EUserActivityType"
+import type { TUserActivityEvent } from "@entities/userActivity/schemas/userActivity.schema"
+import { UserActivityRepository } from "@entities/userActivity/services/userActivityRepository"
 import { CollectionRepository } from "@entities/collection/services/collectionRepository"
-import { ECollectionBlockType } from "@entities/collection/schemas/ECollectionBlockType"
-import { ItemCollectionRepository } from "@entities/itemCollection/services/itemCollectionRepository"
+import { SiteCollectionRatingsStatsRepository } from "@entities/siteStats/services/siteCollectionRatingsStatsRepository"
 import { UserCollectionRepository } from "@entities/userCollection/services/userCollectionRepository"
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
+import { MongoTransactionService } from "@infrastructure/database/services/mongoTransactionService"
 import { isNil } from "@shared/functions/checks/isNil"
+import { isUndefined } from "@shared/functions/checks/isUndefined"
 
-import type { UserCollectionResponseDto } from "../dto/userCollection.response"
 import type { IUpdateCollectionReactionProps } from "../types/IUpdateCollectionReactionProps"
 import { CollectionAuthService } from "@endpoints/collection/services/collectionAuthService"
 
@@ -22,69 +26,118 @@ class CollectionUserService {
     private readonly collectionAuthService: CollectionAuthService,
     private readonly collectionRepository: CollectionRepository,
     private readonly userCollectionRepository: UserCollectionRepository,
-    private readonly itemCollectionRepository: ItemCollectionRepository,
+    private readonly transactionService: MongoTransactionService,
+    private readonly activityRepository: UserActivityRepository,
+    private readonly siteCollectionRatingsStatsRepository: SiteCollectionRatingsStatsRepository,
   ) {}
 
-  async getUser(
-    accessToken: unknown,
-    id: Types.ObjectId,
-  ): Promise<UserCollectionResponseDto> {
-    const userId = await this.collectionAuthService.authenticate(accessToken)
-    const collection = await this.collectionRepository.findNotDeletedById(id)
-
-    if (isNil(collection)) {
-      throw new NotFoundException(DICTIONARY.collection.notFound)
-    }
-
-    const groupIds = collection.blocks
-      .filter((block) => block.type === ECollectionBlockType.GROUP)
-      .map((block) => block.id)
-    const [reaction, progress] = await Promise.all([
-      this.userCollectionRepository.findByUserAndCollection(userId, id),
-      this.itemCollectionRepository.readAvailableCounts(
-        { collectionId: id, groupIds },
-        userId,
-      ),
-    ])
-
-    return {
-      isFavorite: reaction?.isFavorite ?? false,
-      rating: reaction?.rating ?? null,
-      isHidden: reaction?.isHidden ?? false,
-      progress,
-    }
+  updateReaction(accessToken: unknown, props: IUpdateCollectionReactionProps) {
+    return this.mutateReaction(accessToken, props)
   }
 
-  async updateReaction(
+  resetReaction(accessToken: unknown, id: Types.ObjectId) {
+    return this.mutateReaction(accessToken, { id, reaction: null })
+  }
+
+  private async mutateReaction(
     accessToken: unknown,
-    props: IUpdateCollectionReactionProps,
+    props: {
+      id: Types.ObjectId
+      reaction: IUpdateCollectionReactionProps["reaction"] | null
+    },
   ) {
-    const { id, reaction: requestedReaction } = props
-
+    const { id, reaction } = props
     const userId = await this.collectionAuthService.authenticate(accessToken)
-    const collection =
-      await this.collectionRepository.findNotDeletedAuthorById(id)
-
-    if (isNil(collection)) {
-      throw new NotFoundException(DICTIONARY.collection.notFound)
+    const { isFollowed, isFavorite, rating } = reaction ?? {
+      isFollowed: false,
+      isFavorite: false,
+      rating: null,
     }
 
-    if (
-      !isNil(requestedReaction.rating) &&
-      !isNil(collection.author) &&
-      collection.author.equals(userId)
-    ) {
-      throw new ConflictException(DICTIONARY.collection.ownRatingForbidden)
-    }
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await this.transactionService.run(
+          async (session) => {
+            const collection =
+              await this.collectionRepository.findNotDeletedAuthorById(id, {
+                session,
+              })
 
-    const reaction = await this.userCollectionRepository.upsertReaction({
-      userId,
-      collectionId: id,
-      reaction: requestedReaction,
-    })
+            if (isNil(collection)) {
+              throw new NotFoundException(DICTIONARY.collection.notFound)
+            }
 
-    if (isNil(reaction)) {
-      throw new NotFoundException(DICTIONARY.collection.notFound)
+            if (!isNil(rating) && collection.author?.equals(userId) === true) {
+              throw new ConflictException(
+                DICTIONARY.collection.ownRatingForbidden,
+              )
+            }
+
+            const before =
+              reaction === null
+                ? await this.userCollectionRepository.write.deleteByFilter(
+                    { user: userId, collectionId: id },
+                    { session },
+                  )
+                : await this.userCollectionRepository.upsertReaction(
+                    { userId, collectionId: id, reaction },
+                    { session, returnDocument: "before" },
+                  )
+            const events: TUserActivityEvent[] = []
+
+            if (
+              !isUndefined(isFollowed) &&
+              isFollowed !== (before?.isFollowed ?? false)
+            ) {
+              events.push({
+                type: EUserActivityType.COLLECTION_FOLLOW,
+                payload: { collection: id, isFollowed },
+              })
+            }
+
+            const previousRating = before?.rating ?? null
+
+            if (!isUndefined(rating) && rating !== previousRating) {
+              await this.siteCollectionRatingsStatsRepository.applyChanges(
+                {
+                  sum: (rating ?? 0) - (previousRating ?? 0),
+                  count:
+                    Number(!isNil(rating)) - Number(!isNil(previousRating)),
+                },
+                session,
+              )
+              events.push({
+                type: EUserActivityType.COLLECTION_RATING,
+                payload: { collection: id, rating },
+              })
+            }
+
+            if (
+              !isUndefined(isFavorite) &&
+              isFavorite !== (before?.isFavorite ?? false)
+            ) {
+              events.push({
+                type: EUserActivityType.COLLECTION_FAVORITE,
+                payload: { collection: id, isFavorite },
+              })
+            }
+
+            await this.activityRepository.append(userId, events, session)
+          },
+          { readConcern: { level: "snapshot" } },
+        )
+        return
+      } catch (error) {
+        const isReactionCreationConflict =
+          error instanceof mongo.MongoServerError &&
+          error.code === 11000 &&
+          error.keyPattern?.user === 1 &&
+          error.keyPattern?.collectionId === 1
+
+        if (!isReactionCreationConflict || attempt >= 2) {
+          throw error
+        }
+      }
     }
   }
 }

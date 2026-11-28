@@ -1,12 +1,5 @@
-import {
-  ApiExtraModels,
-  ApiProperty,
-  getSchemaPath,
-  OmitType,
-  PickType,
-} from "@nestjs/swagger"
+import { ApiProperty, OmitType, PickType } from "@nestjs/swagger"
 
-import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 import { REGEX } from "@shared/static/REGEX"
 
 import { AttemptResponseDto } from "./attempt.response"
@@ -30,16 +23,4 @@ class ItemUserEntryResponseDto extends PickType(UserItemResponseDto, [
   attempts: ItemUserAttemptResponseDto[]
 }
 
-@ApiExtraModels(ItemUserEntryResponseDto)
-class ItemUserResponseDto {
-  @ApiProperty({
-    oneOf: [
-      { $ref: getSchemaPath(ItemUserEntryResponseDto) },
-      { type: "null" },
-    ],
-    description: SWAGGER_DICTIONARY.item.userEntry,
-  })
-  entry: ItemUserEntryResponseDto | null
-}
-
-export { ItemUserResponseDto }
+export { ItemUserEntryResponseDto }

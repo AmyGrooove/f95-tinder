@@ -3,6 +3,7 @@ interface ISearchGroupOptions {
   isAscendingRelevance: boolean
 
   isImpossible?: boolean
+  isReadingIndexedCollectionRatings?: boolean
   sort?: string[]
 }
 

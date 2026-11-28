@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@jest/globals"
 import { Types } from "mongoose"
+import { EUserActivityType } from "@entities/userActivity/schemas/EUserActivityType"
 
 import type { UserSession } from "@entities/userSession/schemas/userSession.schema"
 import type { UserCollection } from "@entities/userCollection/schemas/userCollection.schema"
@@ -11,8 +12,9 @@ import { createCollection } from "@endpoints/collection/__tests__/functions/crea
 describe("CollectionUserController", () => {
   it("блокирует изменение личной реакции с постороннего Origin", async () => {
     const { app } = getTestApplication()
-    const { owner, collection } = await createCollection()
-    const url = "/collections/" + collection.id + "/user"
+    const { owner, collectionId } = await createCollection()
+    const base = "/collections/" + collectionId
+    const url = base + "/user"
     const response = await app.inject({
       method: "PATCH",
       url,
@@ -22,21 +24,22 @@ describe("CollectionUserController", () => {
     expect(response.statusCode).toBe(403)
     const reaction = await app.inject({
       method: "GET",
-      url,
+      url: base,
       headers: owner.headers,
     })
     expect(reaction.statusCode).toBe(200)
-    expect(reaction.json()).toEqual({
+    expect(reaction.json().viewer).toEqual({
       isFavorite: false,
       rating: null,
       isHidden: false,
-      progress: { completed: 0, total: 2 },
+      isFollowed: false,
+      progress: 0,
     })
   })
 
   it("сохраняет параллельные первые реакции в одной записи без потери независимых полей", async () => {
     const { app, connection } = getTestApplication()
-    const { collection } = await createCollection()
+    const { collectionId } = await createCollection()
     const { user, headers } = await createAccount()
     const responses = await Promise.all(
       [
@@ -46,7 +49,7 @@ describe("CollectionUserController", () => {
       ].map(async ({ payload }) =>
         app.inject({
           method: "PATCH",
-          url: `/collections/${collection.id}/user`,
+          url: `/collections/${collectionId}/user`,
           headers,
           payload,
         }),
@@ -58,7 +61,7 @@ describe("CollectionUserController", () => {
     expect(responses.map((response) => response.body)).toEqual(["", "", ""])
     const records = await connection
       .collection("UserCollection")
-      .find({ user: user._id, collectionId: new Types.ObjectId(collection.id) })
+      .find({ user: user._id, collectionId: new Types.ObjectId(collectionId) })
       .toArray()
     expect(records).toHaveLength(1)
     expect(records[0]).toMatchObject({
@@ -68,23 +71,24 @@ describe("CollectionUserController", () => {
     })
     const read = await app.inject({
       method: "GET",
-      url: `/collections/${collection.id}/user`,
+      url: `/collections/${collectionId}`,
       headers,
     })
     expect(read.statusCode).toBe(200)
-    expect(read.json()).toEqual({
+    expect(read.json().viewer).toEqual({
       isFavorite: true,
       isHidden: true,
       rating: 8,
-      progress: { completed: 0, total: 2 },
+      isFollowed: false,
+      progress: 0,
     })
   })
 
   it("принимает несколько полей в одном запросе и отклоняет прежние маршруты", async () => {
     const { app } = getTestApplication()
-    const { collection } = await createCollection()
+    const { collectionId } = await createCollection()
     const { headers } = await createAccount()
-    const base = "/collections/" + collection.id
+    const base = "/collections/" + collectionId
     const response = await app.inject({
       method: "PATCH",
       url: base + "/user",
@@ -98,14 +102,13 @@ describe("CollectionUserController", () => {
     expect(response.statusCode).toBe(204)
     expect(response.body).toBe("")
     expect(
-      (
-        await app.inject({ method: "GET", url: base + "/user", headers })
-      ).json(),
+      (await app.inject({ method: "GET", url: base, headers })).json().viewer,
     ).toEqual({
       isFavorite: true,
       isHidden: true,
       rating: 8,
-      progress: { completed: 0, total: 2 },
+      isFollowed: false,
+      progress: 0,
     })
     for (const path of ["favorite", "hidden", "rating"]) {
       expect(
@@ -123,19 +126,20 @@ describe("CollectionUserController", () => {
 
   it("возвращает реакцию по умолчанию без создания записи", async () => {
     const { app, connection } = getTestApplication()
-    const { collection, owner } = await createCollection()
+    const { collectionId, owner } = await createCollection()
     const response = await app.inject({
       method: "GET",
-      url: `/collections/${collection.id}/user`,
+      url: `/collections/${collectionId}`,
       headers: owner.headers,
     })
     expect(response.statusCode).toBe(200)
     expect(response.headers["cache-control"]).toBe("no-store")
-    expect(response.json()).toEqual({
+    expect(response.json().viewer).toEqual({
       isFavorite: false,
       rating: null,
       isHidden: false,
-      progress: { completed: 0, total: 2 },
+      isFollowed: false,
+      progress: 0,
     })
     expect(await connection.collection("UserCollection").countDocuments()).toBe(
       0,
@@ -144,9 +148,9 @@ describe("CollectionUserController", () => {
 
   it("сохраняет независимые реакции, снимает их и изолирует данные пользователей", async () => {
     const { app, connection } = getTestApplication()
-    const { collection, owner } = await createCollection()
+    const { collectionId, owner } = await createCollection()
     const { user, headers } = await createAccount()
-    const base = `/collections/${collection.id}`
+    const base = `/collections/${collectionId}`
     const changes = [
       {
         path: "favorite",
@@ -197,18 +201,19 @@ describe("CollectionUserController", () => {
       expect(
         await connection.collection<UserCollection>("UserCollection").findOne({
           user: user._id,
-          collectionId: new Types.ObjectId(collection.id),
+          collectionId: new Types.ObjectId(collectionId),
         }),
       ).toMatchObject(expected)
       const read = await app.inject({
         method: "GET",
-        url: `${base}/user`,
+        url: `${base}`,
         headers,
       })
       expect(read.statusCode).toBe(200)
-      expect(read.json()).toEqual({
+      expect(read.json().viewer).toEqual({
         ...expected,
-        progress: { completed: 0, total: 2 },
+        isFollowed: false,
+        progress: 0,
       })
     }
     expect(await connection.collection("UserCollection").countDocuments()).toBe(
@@ -216,14 +221,15 @@ describe("CollectionUserController", () => {
     )
     const ownerRead = await app.inject({
       method: "GET",
-      url: `${base}/user`,
+      url: `${base}`,
       headers: owner.headers,
     })
-    expect(ownerRead.json()).toEqual({
+    expect(ownerRead.json().viewer).toEqual({
       isFavorite: false,
       rating: null,
       isHidden: false,
-      progress: { completed: 0, total: 2 },
+      isFollowed: false,
+      progress: 0,
     })
     expect(await connection.collection("UserItem").countDocuments()).toBe(0)
     expect(await connection.collection("ItemCollection").countDocuments()).toBe(
@@ -231,13 +237,137 @@ describe("CollectionUserController", () => {
     )
   })
 
+  it("сбрасывает только личную реакцию и обновляет сводку и историю без потери прогресса", async () => {
+    const { app, connection } = getTestApplication()
+    const { collectionId, first } = await createCollection()
+    const viewer = await createAccount()
+    const other = await createAccount("anonymous", "198.18.1.2")
+    const base = `/collections/${collectionId}`
+    const url = base + "/user"
+    const payload = {
+      isFavorite: true,
+      isFollowed: true,
+      isHidden: true,
+      rating: 8,
+    }
+
+    expect(
+      (
+        await app.inject({
+          method: "PATCH",
+          url: `/item/${first._id}/user`,
+          headers: viewer.headers,
+          payload: { status: "completed" },
+        })
+      ).statusCode,
+    ).toBe(204)
+    for (const [headers, rating] of [
+      [viewer.headers, 8],
+      [other.headers, 6],
+    ] as const) {
+      expect(
+        (
+          await app.inject({
+            method: "PATCH",
+            url,
+            headers,
+            payload: { ...payload, rating },
+          })
+        ).statusCode,
+      ).toBe(204)
+    }
+
+    const before = (
+      await app.inject({ method: "GET", url: base, headers: viewer.headers })
+    ).json()
+    expect(before.viewer).toEqual({ ...payload, progress: 1 })
+    expect(before.summary).toEqual({
+      itemCount: 2,
+      ratingsCount: 2,
+      ratingAverage: 7,
+      favoritesCount: 2,
+    })
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const response = await app.inject({
+        method: "DELETE",
+        url,
+        headers: viewer.headers,
+      })
+      expect(response.statusCode).toBe(204)
+      expect(response.body).toBe("")
+      expect(response.headers["cache-control"]).toBe("no-store")
+    }
+
+    const after = (
+      await app.inject({ method: "GET", url: base, headers: viewer.headers })
+    ).json()
+    expect(after).toEqual({
+      ...before,
+      summary: {
+        itemCount: 2,
+        ratingsCount: 1,
+        ratingAverage: 6,
+        favoritesCount: 1,
+      },
+      viewer: {
+        isFavorite: false,
+        isFollowed: false,
+        isHidden: false,
+        rating: null,
+        progress: 1,
+      },
+    })
+    const otherRead = await app.inject({
+      method: "GET",
+      url: base,
+      headers: other.headers,
+    })
+    expect(otherRead.json().viewer).toEqual({
+      ...payload,
+      rating: 6,
+      progress: 0,
+    })
+
+    const collection = new Types.ObjectId(collectionId)
+    expect(
+      await connection
+        .collection("UserCollection")
+        .countDocuments({ collectionId: collection }),
+    ).toBe(1)
+    const events = await connection
+      .collection("UserActivity")
+      .find({
+        user: viewer.user._id,
+        "payload.collection": collection,
+      })
+      .toArray()
+    expect(events.map(({ type, payload }) => ({ type, payload }))).toEqual(
+      expect.arrayContaining([
+        {
+          type: EUserActivityType.COLLECTION_FOLLOW,
+          payload: { collection, isFollowed: false },
+        },
+        {
+          type: EUserActivityType.COLLECTION_RATING,
+          payload: { collection, rating: null },
+        },
+        {
+          type: EUserActivityType.COLLECTION_FAVORITE,
+          payload: { collection, isFavorite: false },
+        },
+      ]),
+    )
+    expect(events).toHaveLength(6)
+  })
+
   it("повторная установка реакции не создаёт дубль и не раскрывает внутренние поля", async () => {
     const { app, connection } = getTestApplication()
-    const { collection, owner } = await createCollection()
+    const { collectionId, owner } = await createCollection()
     for (const isFavorite of [true, true]) {
       const response = await app.inject({
         method: "PATCH",
-        url: `/collections/${collection.id}/user`,
+        url: `/collections/${collectionId}/user`,
         headers: owner.headers,
         payload: { isFavorite },
       })
@@ -251,8 +381,8 @@ describe("CollectionUserController", () => {
 
   it("запрещает автору оценивать свою подборку, разрешая сброс оценки и другие реакции", async () => {
     const { app, connection } = getTestApplication()
-    const { collection, owner } = await createCollection()
-    const url = `/collections/${collection.id}/user`
+    const { collectionId, owner } = await createCollection()
+    const url = `/collections/${collectionId}/user`
     expect(
       (
         await app.inject({
@@ -291,10 +421,10 @@ describe("CollectionUserController", () => {
     { path: "rating", payload: { rating: "5" } },
   ])("отклоняет некорректное тело $path: $payload", async ({ payload }) => {
     const { app, connection } = getTestApplication()
-    const { collection, owner } = await createCollection()
+    const { collectionId, owner } = await createCollection()
     const response = await app.inject({
       method: "PATCH",
-      url: `/collections/${collection.id}/user`,
+      url: `/collections/${collectionId}/user`,
       headers: owner.headers,
       payload,
     })
@@ -305,7 +435,7 @@ describe("CollectionUserController", () => {
   })
 
   it.each([
-    { path: "user", method: "GET" as const, payload: undefined },
+    { path: "сброс", method: "DELETE" as const, payload: undefined },
     {
       path: "favorite",
       method: "PATCH" as const,
@@ -317,8 +447,8 @@ describe("CollectionUserController", () => {
     "проверяет cookie, сессию, id и существование подборки для $path",
     async ({ method, payload }) => {
       const { app, connection } = getTestApplication()
-      const { collection, owner } = await createCollection()
-      const url = `/collections/${collection.id}/user`
+      const { collectionId, owner } = await createCollection()
+      const url = `/collections/${collectionId}/user`
       expect(
         (
           await app.inject({
@@ -362,7 +492,7 @@ describe("CollectionUserController", () => {
           })
         ).statusCode,
       ).toBe(404)
-      if (method === "PATCH") {
+      {
         expect(
           (
             await app.inject({
@@ -377,7 +507,7 @@ describe("CollectionUserController", () => {
       await connection
         .collection("Collection")
         .updateOne(
-          { _id: new Types.ObjectId(collection.id) },
+          { _id: new Types.ObjectId(collectionId) },
           { $set: { deletedAt: new Date() } },
         )
       expect(

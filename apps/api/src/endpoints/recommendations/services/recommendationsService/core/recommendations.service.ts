@@ -18,9 +18,8 @@ import { RecommendationModelRepository } from "@entities/recommendationModel/ser
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
 import { CacheService } from "@infrastructure/cache/services/cacheService"
 import { CursorService } from "@infrastructure/cache/services/cursorService"
+import { isNonNegativeSafeInteger } from "@shared/functions/checks/isNonNegativeSafeInteger"
 import { isNil } from "@shared/functions/checks/isNil"
-import { isInt } from "@shared/functions/checks/isInt"
-import { isNonNegativeSafe } from "@shared/functions/checks/isNonNegativeSafe"
 import { isObject } from "@shared/functions/checks/isObject"
 import { isString } from "@shared/functions/checks/isString"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
@@ -59,7 +58,7 @@ class RecommendationsService {
     const { isInvalidModelIgnored = false } = options
 
     const document = await this.recommendationModelRepository.readLatest()
-    if (document === null) {
+    if (isNil(document)) {
       return null
     }
 
@@ -200,8 +199,7 @@ class RecommendationsService {
             isString(value.listId) &&
             isUUID(value.listId, "4") &&
             "offset" in value &&
-            isInt(value.offset) &&
-            isNonNegativeSafe(value.offset) &&
+            isNonNegativeSafeInteger(value.offset) &&
             value.offset > 0 &&
             value.offset % limit === 0,
         })

@@ -13,13 +13,7 @@ import {
   Put,
   UseGuards,
 } from "@nestjs/common"
-import {
-  ApiBody,
-  ApiConsumes,
-  ApiCookieAuth,
-  ApiParam,
-  ApiTags,
-} from "@nestjs/swagger"
+import { ApiBody, ApiConsumes, ApiCookieAuth, ApiParam } from "@nestjs/swagger"
 import { CollectionPosterGuard } from "../guards/collectionPoster.guard"
 import { ImageUpload } from "@infrastructure/storage/decorators/ImageUpload"
 import { UploadedImage } from "@infrastructure/storage/decorators/UploadedImage"
@@ -40,7 +34,6 @@ import {
   UpdateCollectionBodyDto,
 } from "@endpoints/collection/services/collectionService"
 
-@ApiTags(SWAGGER_DICTIONARY.tags.collections)
 @Controller("collections")
 class CollectionController {
   constructor(private readonly collectionService: CollectionService) {}
@@ -53,31 +46,63 @@ class CollectionController {
   @ApiBody({
     type: CreateCollectionBodyDto,
     examples: {
-      emptyCollection: {
-        summary: "Новая подборка с названием",
-        value: { title: { ru: "Космические истории" } },
+      withBlocks: {
+        summary: "Пример запроса",
+        value: {
+          title: { ru: "Орбита", en: "Orbit" },
+          description: { ru: "Истории о космосе", en: "Stories about space" },
+          type: "custom",
+          blocks: [
+            {
+              type: "text",
+              content: {
+                ru: "Начните с первого фильма",
+                en: "Start with the first film",
+              },
+              id: "000000000000000000000012",
+            },
+            {
+              type: "group",
+              title: { ru: "Фильмы", en: "Films" },
+              description: { ru: "Научная фантастика", en: "Science fiction" },
+              id: "000000000000000000000011",
+            },
+          ],
+          items: [
+            {
+              itemId: "000000000000000000000002",
+              groupId: "000000000000000000000011",
+              position: 0,
+              note: "Первый фильм цикла",
+            },
+          ],
+        },
       },
     },
   })
   @ApiEndpoint({
     operationId: "CollectionController_create",
+    tags: [SWAGGER_DICTIONARY.tags.collectionEditor],
     summary: SWAGGER_DICTIONARY.collection.create,
     description: SWAGGER_DICTIONARY.collection.createDescription,
     response: {
       status: 201,
       schema: {
         type: "object",
-        required: ["id"],
+        required: ["collectionId"],
         properties: {
-          id: { type: "string", pattern: REGEX.MONGO_OBJECT_ID.source },
+          collectionId: {
+            type: "string",
+            pattern: REGEX.MONGO_OBJECT_ID.source,
+          },
         },
       },
       description: SWAGGER_DICTIONARY.collection.createResponse,
       headers: SWAGGER_RESPONSE_HEADERS.noStore,
       examples: {
         created: {
-          summary: "Идентификатор новой подборки",
-          value: { id: "507f1f77bcf86cd799439011" },
+          summary: "Пример ответа",
+          value: { collectionId: "507f1f77bcf86cd799439011" },
         },
       },
     },
@@ -98,19 +123,104 @@ class CollectionController {
     return this.collectionService.create(accessToken, body)
   }
 
-  @Patch(":id")
+  @Patch(":collectionId")
   @HttpCode(204)
   @Header("Cache-Control", "no-store")
   @ApiCookieAuth("accessCookie")
   @ApiParam({
-    name: "id",
+    name: "collectionId",
     type: String,
     description: SWAGGER_DICTIONARY.collection.id,
     schema: { type: "string", pattern: REGEX.MONGO_OBJECT_ID.source },
   })
   @ApiConsumes("application/json")
+  @ApiBody({
+    type: UpdateCollectionBodyDto,
+    examples: {
+      edit: {
+        summary: "Пример запроса",
+        value: {
+          version: 3,
+          title: { ru: "Орбита", en: "Orbit" },
+          description: { ru: "Истории о космосе", en: "Stories about space" },
+          type: "custom",
+          media: [
+            {
+              src: "https://cdn.example.com/posters/orbit.webp",
+              type: "poster",
+              language: "en",
+            },
+          ],
+          blocks: {
+            add: [
+              {
+                type: "group",
+                title: { ru: "Фильмы", en: "Films" },
+                description: {
+                  ru: "Научная фантастика",
+                  en: "Science fiction",
+                },
+                id: "000000000000000000000011",
+                beforeBlockId: "000000000000000000000015",
+              },
+              {
+                type: "text",
+                content: {
+                  ru: "Начните с первого фильма",
+                  en: "Start with the first film",
+                },
+                id: "000000000000000000000012",
+                beforeBlockId: "000000000000000000000011",
+              },
+            ],
+            update: [
+              {
+                id: "000000000000000000000015",
+                title: { ru: "Фильмы", en: "Films" },
+                description: {
+                  ru: "Научная фантастика",
+                  en: "Science fiction",
+                },
+              },
+              {
+                id: "000000000000000000000016",
+                content: {
+                  ru: "Начните с первого фильма",
+                  en: "Start with the first film",
+                },
+              },
+            ],
+            move: [{ id: "000000000000000000000015", beforeBlockId: null }],
+            remove: ["000000000000000000000017"],
+          },
+          items: {
+            add: [
+              {
+                itemId: "000000000000000000000002",
+                groupId: "000000000000000000000011",
+                note: "Первый фильм цикла",
+                beforeItemId: null,
+              },
+            ],
+            update: [
+              { itemId: "000000000000000000000003", note: "Продолжение" },
+            ],
+            move: [
+              {
+                itemId: "00000000000000000000000e",
+                groupId: "000000000000000000000011",
+                beforeItemId: "000000000000000000000002",
+              },
+            ],
+            remove: ["00000000000000000000000f"],
+          },
+        },
+      },
+    },
+  })
   @ApiEndpoint({
     operationId: "CollectionController_update",
+    tags: [SWAGGER_DICTIONARY.tags.collectionEditor],
     summary: SWAGGER_DICTIONARY.collection.update,
     description: SWAGGER_DICTIONARY.collection.updateDescription,
     response: {
@@ -137,22 +247,22 @@ class CollectionController {
   })
   async update(
     @Cookies("__Host-accessToken") accessToken: unknown,
-    @Param("id", MongoObjectIdHandler) id: Types.ObjectId,
+    @Param("collectionId", MongoObjectIdHandler) collectionId: Types.ObjectId,
     @Body() body: UpdateCollectionBodyDto,
   ) {
-    await this.collectionService.update(accessToken, { id, body })
+    await this.collectionService.update(accessToken, { id: collectionId, body })
   }
 
-  @Put(":id/poster")
+  @Put(":collectionId/poster")
   @HttpCode(204)
   @Header("Cache-Control", "no-store")
   @ApiCookieAuth("accessCookie")
   @UseGuards(CollectionPosterGuard)
   @ImageUpload("file", {
-    path: (request) =>
-      "collections/" +
-      new Types.ObjectId((request.params as { id: string }).id).toHexString() +
-      "/poster",
+    path: (request) => {
+      const { collectionId } = request.params as { collectionId: string }
+      return `collections/${new Types.ObjectId(collectionId).toHexString()}/poster`
+    },
   })
   @ApiConsumes("multipart/form-data")
   @ApiBody({
@@ -163,15 +273,22 @@ class CollectionController {
       required: ["file"],
       properties: { file: { type: "string", format: "binary" } },
     },
+    examples: {
+      poster: {
+        summary: "Пример запроса",
+        value: { file: "orbit.webp" },
+      },
+    },
   })
   @ApiParam({
-    name: "id",
+    name: "collectionId",
     type: String,
     description: SWAGGER_DICTIONARY.collection.id,
     schema: { type: "string", pattern: REGEX.MONGO_OBJECT_ID.source },
   })
   @ApiEndpoint({
     operationId: "CollectionController_replacePoster",
+    tags: [SWAGGER_DICTIONARY.tags.collectionEditor],
     summary: SWAGGER_DICTIONARY.collection.replacePoster,
     description: SWAGGER_DICTIONARY.collection.replacePosterDescription,
     response: {
@@ -205,7 +322,7 @@ class CollectionController {
   })
   async replacePoster(
     @Cookies("__Host-accessToken") accessToken: unknown,
-    @Param("id", MongoObjectIdHandler) id: Types.ObjectId,
+    @Param("collectionId", MongoObjectIdHandler) collectionId: Types.ObjectId,
     @UploadedImage("file") file: IStorageUploadResult,
     @Body() fields: Record<string, unknown>,
   ) {
@@ -213,23 +330,24 @@ class CollectionController {
       throw new BadRequestException(SWAGGER_DICTIONARY.common.invalidRequest)
     }
     await this.collectionService.replacePoster(accessToken, {
-      id,
+      id: collectionId,
       upload: file,
     })
   }
 
-  @Delete(":id")
+  @Delete(":collectionId")
   @HttpCode(204)
   @Header("Cache-Control", "no-store")
   @ApiCookieAuth("accessCookie")
   @ApiParam({
-    name: "id",
+    name: "collectionId",
     type: String,
     description: SWAGGER_DICTIONARY.collection.id,
     schema: { type: "string", pattern: REGEX.MONGO_OBJECT_ID.source },
   })
   @ApiEndpoint({
     operationId: "CollectionController_remove",
+    tags: [SWAGGER_DICTIONARY.tags.collectionPage],
     summary: SWAGGER_DICTIONARY.collection.remove,
     description: SWAGGER_DICTIONARY.collection.removeDescription,
     response: {
@@ -250,9 +368,9 @@ class CollectionController {
   })
   remove(
     @Cookies("__Host-accessToken") accessToken: unknown,
-    @Param("id", MongoObjectIdHandler) id: Types.ObjectId,
+    @Param("collectionId", MongoObjectIdHandler) collectionId: Types.ObjectId,
   ) {
-    return this.collectionService.remove(accessToken, id)
+    return this.collectionService.remove(accessToken, collectionId)
   }
 }
 

@@ -1,7 +1,9 @@
 import type { Schema } from "mongoose"
 
-import type { IReturnedObject } from "../types/IReturnedObject"
+import { isFunction } from "@shared/functions/checks/isFunction"
 import { isNil } from "@shared/functions/checks/isNil"
+
+import type { IReturnedObject } from "../types/IReturnedObject"
 
 const applyToJsonPlugin = (schema: Schema) => {
   const existingToJsonOptions = schema.get("toJSON")
@@ -11,14 +13,10 @@ const applyToJsonPlugin = (schema: Schema) => {
     ...existingToJsonOptions,
     virtuals: true,
     transform: (document, returnedObject: IReturnedObject, options) => {
-      const transformedObject =
-        typeof existingTransform === "function"
-          ? (existingTransform(
-              document as Parameters<typeof existingTransform>[0],
-              returnedObject as Parameters<typeof existingTransform>[1],
-              options as Parameters<typeof existingTransform>[2],
-            ) ?? returnedObject)
-          : returnedObject
+      const transformedObject = isFunction(existingTransform)
+        ? ((existingTransform(document, returnedObject, options) as
+            IReturnedObject | undefined) ?? returnedObject)
+        : returnedObject
 
       if (!isNil(transformedObject._id)) {
         transformedObject.id = String(transformedObject._id)

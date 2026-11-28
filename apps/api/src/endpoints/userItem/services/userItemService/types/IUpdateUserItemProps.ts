@@ -3,7 +3,7 @@ import type { Types } from "mongoose"
 import type { UpdateUserItemBodyDto } from "../dto/updateUserItem.body"
 
 interface IUpdateUserItemProps {
-  id: Types.ObjectId
+  itemId: Types.ObjectId
   body: UpdateUserItemBodyDto
 }
 

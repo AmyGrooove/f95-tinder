@@ -41,7 +41,7 @@ describe("AccountCredentialsController", () => {
       )
       const login = await app.inject({
         method: "POST",
-        url: kind === "password" ? "/auth/login" : "/auth/login/code",
+        url: kind === "password" ? "/auth/login/password" : "/auth/login/code",
         headers: { origin: account.headers.origin },
         payload:
           kind === "password"
@@ -68,7 +68,7 @@ describe("AccountCredentialsController", () => {
         })
       const request = {
         method: "PATCH" as const,
-        url: kind === "password" ? "/account/password" : "/auth/login/code",
+        url: kind === "password" ? "/account/password" : "/account/accessCode",
         headers: account.headers,
         payload:
           kind === "password"
@@ -103,7 +103,7 @@ describe("AccountCredentialsController", () => {
     const { user, session, headers, password } = await createAccount("password")
     const otherLogin = await app.inject({
       method: "POST",
-      url: "/auth/login",
+      url: "/auth/login/password",
       headers: { origin: headers.origin },
       payload: { username: user.username, password },
     })
@@ -236,7 +236,7 @@ describe("AccountCredentialsController", () => {
     expect(otherLogin.statusCode).toBe(204)
     const response = await app.inject({
       method: "PATCH",
-      url: "/auth/login/code",
+      url: "/account/accessCode",
       headers,
       payload: { accessCode },
     })
@@ -300,7 +300,7 @@ describe("AccountCredentialsController", () => {
     const wrongCode = `${accessCode[0] === "a" ? "b" : "a"}${accessCode.slice(1)}`
     const response = await app.inject({
       method: "PATCH",
-      url: "/auth/login/code",
+      url: "/account/accessCode",
       headers,
       payload: { accessCode: wrongCode },
     })
@@ -321,7 +321,7 @@ describe("AccountCredentialsController", () => {
     const { app } = getTestApplication()
     const request = {
       method: "PATCH" as const,
-      url: "/auth/login/code",
+      url: "/account/accessCode",
       headers: { origin: "http://localhost" },
       payload: { accessCode: "a".repeat(32) },
     }
@@ -341,7 +341,7 @@ describe("AccountCredentialsController", () => {
       url: "/account/password",
       payload: { currentPassword: "password", newPassword: "short" },
     },
-    { url: "/auth/login/code", payload: { accessCode: "short" } },
+    { url: "/account/accessCode", payload: { accessCode: "short" } },
   ])("отклоняет некорректное тело для $url", async ({ url, payload }) => {
     const { app } = getTestApplication()
     const { headers } = await createAccount()
@@ -361,7 +361,7 @@ describe("AccountCredentialsController", () => {
       url: "/account/password",
       payload: { currentPassword: "password", newPassword: "new-password" },
     },
-    { url: "/auth/login/code", payload: { accessCode: "a".repeat(32) } },
+    { url: "/account/accessCode", payload: { accessCode: "a".repeat(32) } },
   ])("возвращает 401 без cookies для $url", async ({ url, payload }) => {
     const response = await getTestApplication().app.inject({
       method: "PATCH",

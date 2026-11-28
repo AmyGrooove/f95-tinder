@@ -2,7 +2,6 @@ import { Injectable } from "@nestjs/common"
 import { InjectModel } from "@nestjs/mongoose"
 import type { HydratedDocument, Model } from "mongoose"
 
-import { AggregationBuilder } from "@infrastructure/database/services/aggregationBuilder"
 import { MongoAggregationRepository } from "@infrastructure/database/services/mongoAggregationRepository"
 import { MongoBulkRepository } from "@infrastructure/database/services/mongoBulkRepository"
 import { MongoPaginationRepository } from "@infrastructure/database/services/mongoPaginationRepository"
@@ -11,6 +10,7 @@ import { MongoWriteRepository } from "@infrastructure/database/services/mongoWri
 
 import { Fact } from "../../../schemas/fact.schema"
 import type { TCreateFact } from "../../../schemas/fact.schema"
+import { createFactSamplePipeline } from "../functions/aggregationPipelines/createFactSamplePipeline"
 
 @Injectable()
 class FactRepository {
@@ -43,11 +43,16 @@ class FactRepository {
 
   sampleIds(limit: number) {
     return this.aggregation.aggregate<Pick<Fact, "_id">>(
-      new AggregationBuilder()
-        .use({ $sample: { size: limit } })
-        .project({ _id: 1 })
-        .build(),
+      createFactSamplePipeline(limit, { _id: 1 }),
     )
+  }
+
+  async sampleOne() {
+    const [fact] = await this.aggregation.aggregate<
+      Pick<Fact, "_id" | "text" | "author">
+    >(createFactSamplePipeline(1, { _id: 1, text: 1, author: 1 }))
+
+    return fact
   }
 }
 

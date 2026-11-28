@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from "@jest/globals"
 import { mongo, Types } from "mongoose"
+import type { ClientSession } from "mongoose"
 
 import { UserCollectionRepository } from "../core/userCollection.repository"
 
@@ -20,7 +21,7 @@ describe("UserCollectionRepository", () => {
     ).resolves.toBeNull()
     expect(find).toHaveBeenCalledWith(
       { user: userId, collectionId },
-      { _id: 0, isFavorite: 1, isHidden: 1, rating: 1 },
+      { _id: 0, isFavorite: 1, isFollowed: 1, isHidden: 1, rating: 1 },
     )
   })
 
@@ -44,20 +45,25 @@ describe("UserCollectionRepository", () => {
     )
   })
 
-  it("возвращает нулевую статистику для коллекции без реакций", async () => {
+  it("возвращает нулевые сумму и число оценок для коллекции без оценок", async () => {
     const repository = createRepository()
     const aggregate = jest
       .spyOn(repository.aggregation, "aggregate")
       .mockResolvedValue([])
     const collectionId = new Types.ObjectId()
 
-    await expect(repository.readStatistics(collectionId)).resolves.toEqual({
-      ratingAverage: null,
-      ratingsCount: 0,
-      favoritesCount: 0,
+    const session = {} as ClientSession
+    await expect(
+      repository.readRatingTotals(collectionId, session),
+    ).resolves.toEqual({
+      sum: 0,
+      count: 0,
     })
     expect(aggregate).toHaveBeenCalledWith(
-      expect.arrayContaining([{ $match: { collectionId } }]),
+      expect.arrayContaining([
+        { $match: { collectionId, rating: { $type: "number" } } },
+      ]),
+      { session },
     )
   })
 
@@ -78,7 +84,13 @@ describe("UserCollectionRepository", () => {
     const userId = new Types.ObjectId()
     const collectionId = new Types.ObjectId()
     const filter = { user: userId, collectionId }
-    const projection = { _id: 0, isFavorite: 1, rating: 1, isHidden: 1 }
+    const projection = {
+      _id: 0,
+      isFavorite: 1,
+      isFollowed: 1,
+      rating: 1,
+      isHidden: 1,
+    }
 
     await expect(
       repository.upsertReaction({ userId, collectionId, reaction }),

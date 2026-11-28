@@ -7,7 +7,7 @@ import type {
 import type { FastifyRequest } from "fastify"
 
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
-import { isArray } from "@shared/functions/checks/isArray"
+import { isRecord } from "@shared/functions/checks/isRecord"
 import { isObject } from "@shared/functions/checks/isObject"
 
 @Injectable()
@@ -20,8 +20,7 @@ class LibraryQueryRequestInterceptor implements NestInterceptor {
     if (
       headers["content-type"]?.split(";")[0]?.trim().toLowerCase() !==
         "application/json" ||
-      !isObject(body) ||
-      isArray(body)
+      !isRecord(body)
     ) {
       throw new BadRequestException(DICTIONARY.user.library.bodyRequired)
     }

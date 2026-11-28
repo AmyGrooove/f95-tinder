@@ -9,10 +9,7 @@ import type { LanguageText } from "@entities/shared/schemas/languageText.schema"
 import { LanguageTextSchema } from "@entities/shared/schemas/languageText.schema"
 import { checkIsLanguageTextFilled } from "@entities/shared/functions/checkIsLanguageTextFilled"
 import type { MediaSrc } from "@entities/shared/schemas/mediaSrc.schema"
-import {
-  checkIsCatalogMedia,
-  MediaSrcSchema,
-} from "@entities/shared/schemas/mediaSrc.schema"
+import { MediaSrcSchema } from "@entities/shared/schemas/mediaSrc.schema"
 import type { ItemMovie } from "./itemMovie.schema"
 import { ItemMovieSchema } from "./itemMovie.schema"
 import type { ItemSeries } from "./itemSeries.schema"
@@ -20,6 +17,7 @@ import { ItemSeriesSchema } from "./itemSeries.schema"
 import type { ItemGame } from "./itemGame.schema"
 import { ItemGameSchema } from "./itemGame.schema"
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
+import { checkIsCatalogMedia } from "@entities/shared/functions/checks/checkIsCatalogMedia"
 import { isNil } from "@shared/functions/checks/isNil"
 
 @Schema({ collection: "Item" })

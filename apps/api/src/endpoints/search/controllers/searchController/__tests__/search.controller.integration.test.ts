@@ -138,18 +138,17 @@ describe("SearchController", () => {
     expect(response.json()).toEqual({
       items: [
         {
-          id: String(item._id),
+          itemId: String(item._id),
           type: "movie",
           title: { ru: "Актуальное название", en: "Orbit" },
-          media: [poster],
-          rating: null,
-          userRating: null,
-          userStatus: null,
+          posterUrl: poster.src,
+          ratingAverage: null,
+          viewer: null,
         },
       ],
       users: [
         {
-          id: String(user._id),
+          userId: String(user._id),
           username: "nebula",
           displayName: "Pilot",
           avatarUrl: null,
@@ -157,14 +156,18 @@ describe("SearchController", () => {
       ],
       collections: [
         {
-          id: String(collection._id),
+          collectionId: String(collection._id),
           type: "custom",
           title: collection.title,
-          media: [],
-          author: { id: String(user._id), avatar: null, displayName: "Pilot" },
+          posterUrl: null,
+          author: {
+            userId: String(user._id),
+            username: "nebula",
+            avatarUrl: null,
+            displayName: "Pilot",
+          },
           isSiteCollection: false,
-          itemCount: 0,
-          ratingAverage: null,
+          summary: { itemCount: 0, ratingAverage: null, ratingsCount: 0 },
         },
       ],
       nextCursor: null,
@@ -252,38 +255,39 @@ describe("SearchController", () => {
 
     const body = {
       search: "Орбита",
-      limit: 10,
       entities: {
         allOf: ["items", "users"],
         anyOf: ["collections"],
         noneOf: ["users"],
       },
       items: {
-        types: ["movie"],
+        types: { anyOf: ["movie"] },
         tags: {
           allOf: [String(requiredTag).toUpperCase()],
           anyOf: [String(alternativeTag), String(excludedTag)],
           noneOf: [String(excludedTag)],
         },
         rating: { min: 7.5, max: 7.5 },
-        sort: "rating",
       },
+      sorting: { sort: "rating" },
     }
     const expected = matched.map((item) => String(item._id)).sort()
     const firstResponse = await query(body)
     expect(firstResponse.statusCode).toBe(200)
     const first = firstResponse.json<SearchResponseDto>()
-    expect(first.items.map((item) => item.id)).toEqual(expected.slice(0, 10))
-    expect(first.collections.map((collection) => collection.id)).toEqual([
-      String(collectionId),
-    ])
+    expect(first.items.map((item) => item.itemId)).toEqual(
+      expected.slice(0, 10),
+    )
+    expect(
+      first.collections.map((collection) => collection.collectionId),
+    ).toEqual([String(collectionId)])
     expect(first.users).toEqual([])
     expect(first.nextCursor).toEqual(expect.any(String))
 
     const secondResponse = await query({ ...body, cursor: first.nextCursor })
     expect(secondResponse.statusCode).toBe(200)
     const second = secondResponse.json<SearchResponseDto>()
-    expect(second.items.map((item) => item.id)).toEqual(expected.slice(10))
+    expect(second.items.map((item) => item.itemId)).toEqual(expected.slice(10))
     expect(second.collections).toEqual([])
     expect(second.nextCursor).toBeNull()
 
@@ -316,11 +320,11 @@ describe("SearchController", () => {
       for (const sort of ["rating", "releaseDate"]) {
         const response = await query({
           search: "Орбита",
-          items: { sort, direction },
+          sorting: { sort, direction },
         })
         expect(response.statusCode).toBe(200)
         expect(
-          response.json<SearchResponseDto>().items.map((hit) => hit.id),
+          response.json<SearchResponseDto>().items.map((hit) => hit.itemId),
         ).toEqual(
           [...(direction === "asc" ? [low, high] : [high, low]), unknown].map(
             (item) => String(item._id),
@@ -351,10 +355,11 @@ describe("SearchController", () => {
     ) => {
       const response = await query({
         search: "Орбита",
-        items: { rating, sort: "rating", direction },
+        items: { rating },
+        sorting: { sort: "rating", direction },
       })
       expect(response.statusCode).toBe(200)
-      return response.json<SearchResponseDto>().items.map((item) => item.id)
+      return response.json<SearchResponseDto>().items.map((item) => item.itemId)
     }
 
     expect(await readIds("desc")).toEqual(
@@ -401,11 +406,11 @@ describe("SearchController", () => {
     ] as const) {
       const response = await query({
         search: "common",
-        items: { sort: "title", language },
+        sorting: { sort: "title", language },
       })
       expect(response.statusCode).toBe(200)
       expect(
-        response.json<SearchResponseDto>().items.map((hit) => hit.id),
+        response.json<SearchResponseDto>().items.map((hit) => hit.itemId),
       ).toEqual(expected.map((item) => String(item._id)))
     }
   })
@@ -435,14 +440,13 @@ describe("SearchController", () => {
     expect(response.statusCode).toBe(200)
     expect(response.json<SearchResponseDto>().collections).toEqual([
       {
-        id: String(collections[0]._id),
+        collectionId: String(collections[0]._id),
         type: "custom",
         title: collections[0].title,
-        media: [],
+        posterUrl: null,
         author: null,
         isSiteCollection: true,
-        itemCount: 0,
-        ratingAverage: null,
+        summary: { itemCount: 0, ratingAverage: null, ratingsCount: 0 },
       },
     ])
     expect(response.json<SearchResponseDto>().items).toHaveLength(1)
@@ -456,9 +460,9 @@ describe("SearchController", () => {
     })
     expect(excludedType.statusCode).toBe(200)
     const excludedTypeResult = excludedType.json<SearchResponseDto>()
-    expect(excludedTypeResult.collections.map(({ id }) => id)).toEqual([
-      String(collections[0]._id),
-    ])
+    expect(
+      excludedTypeResult.collections.map(({ collectionId }) => collectionId),
+    ).toEqual([String(collections[0]._id)])
     expect(excludedTypeResult.items).toEqual([])
 
     const impossible = await query({
@@ -513,7 +517,7 @@ describe("SearchController", () => {
     const matched = await query(body)
     expect(matched.statusCode).toBe(200)
     expect(
-      matched.json<SearchResponseDto>().items.map((hit) => hit.id),
+      matched.json<SearchResponseDto>().items.map((hit) => hit.itemId),
     ).toEqual([String(item._id)])
     await application.connection
       .collection("TagItem")
@@ -532,7 +536,7 @@ describe("SearchController", () => {
     const response = await query({ search: "Орбита" })
     expect(response.statusCode).toBe(200)
     expect(
-      response.json<SearchResponseDto>().items.map((hit) => hit.id),
+      response.json<SearchResponseDto>().items.map((hit) => hit.itemId),
     ).toEqual([String(item._id)])
   })
 
@@ -570,10 +574,7 @@ describe("SearchController", () => {
     await synchronize()
     const response = await query({
       search: "Orbit",
-      limit: 10,
-      items: { sort: "relevance", direction: "asc" },
-      users: { sort: "relevance", direction: "asc" },
-      collections: { sort: "relevance", direction: "asc" },
+      sorting: { sort: "relevance", direction: "asc" },
     })
     expect(response.statusCode).toBe(200)
     const result = response.json<SearchResponseDto>()
@@ -583,7 +584,17 @@ describe("SearchController", () => {
       ["users", users],
       ["collections", collections],
     ] as const) {
-      expect(result[group].map((hit) => hit.id)).toEqual(
+      expect(
+        result[group].map((hit) => {
+          if ("itemId" in hit) {
+            return hit.itemId
+          }
+          if ("userId" in hit) {
+            return hit.userId
+          }
+          return hit.collectionId
+        }),
+      ).toEqual(
         records
           .map((record) => String(record._id))
           .sort()
@@ -639,10 +650,12 @@ describe("SearchController", () => {
     const updated = await query({ search: "Nebula" })
     expect(updated.statusCode).toBe(200)
     expect(
-      updated.json<SearchResponseDto>().users.map((hit) => hit.id),
+      updated.json<SearchResponseDto>().users.map((hit) => hit.userId),
     ).toEqual([String(user._id)])
     expect(
-      updated.json<SearchResponseDto>().collections.map((hit) => hit.id),
+      updated
+        .json<SearchResponseDto>()
+        .collections.map((hit) => hit.collectionId),
     ).toEqual([String(collection._id)])
     await connection.collection("User").deleteOne({ _id: user._id })
     await connection

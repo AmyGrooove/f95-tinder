@@ -57,9 +57,6 @@ describe("UserItemController", () => {
     updatedAt: "2026-01-02T00:00:00.000Z",
   }
   const service = {
-    create: jest.fn<UserItemService["create"]>(),
-    skip: jest.fn<UserItemService["skip"]>(),
-    block: jest.fn<UserItemService["block"]>(),
     update: jest.fn<UserItemService["update"]>(),
     remove: jest.fn<UserItemService["remove"]>(),
     createAttempt: jest.fn<UserItemService["createAttempt"]>(),
@@ -76,7 +73,9 @@ describe("UserItemController", () => {
       app,
       new DocumentBuilder().setOpenAPIVersion("3.2.0").build(),
     )
-    expect(document.paths["/userItems"]?.query).toBeUndefined()
+    expect(
+      Object.keys(document.paths).some((path) => path.startsWith("/userItems")),
+    ).toBe(false)
     for (const name of ["CreateAttemptBodyDto", "UpdateAttemptBodyDto"]) {
       expect(document.components?.schemas?.[name]).toMatchObject({
         properties: {
@@ -85,12 +84,10 @@ describe("UserItemController", () => {
       })
     }
     for (const [path, method] of [
-      ["/userItems", "post"],
-      ["/userItems/skip", "post"],
-      ["/userItems/block", "post"],
-      ["/userItems/{id}", "patch"],
-      ["/userItems/{id}/attempts", "post"],
-      ["/userItems/{id}/attempts/{attemptId}", "patch"],
+      ["/item/{itemId}/user", "delete"],
+      ["/item/{itemId}/user", "patch"],
+      ["/item/{itemId}/user/attempts", "post"],
+      ["/item/{itemId}/user/attempts/{attemptId}", "patch"],
     ] as const) {
       const response = document.paths[path]?.[method]?.responses?.["204"]
       expect(response).toBeDefined()
@@ -135,9 +132,6 @@ describe("UserItemController", () => {
 
   beforeEach(() => {
     jest.resetAllMocks()
-    service.create.mockResolvedValue(result)
-    service.skip.mockResolvedValue(result)
-    service.block.mockResolvedValue(result)
     service.update.mockResolvedValue(result)
     service.remove.mockResolvedValue(undefined)
     service.createAttempt.mockResolvedValue(result)
@@ -146,22 +140,6 @@ describe("UserItemController", () => {
 
   afterAll(async () => {
     await app?.close()
-  })
-
-  it("добавляет произведение через POST и возвращает 204 без тела с запретом кеширования", async () => {
-    const payload = { itemId, status: EUserItemStatus.PLANNED }
-    const response = await app.inject({
-      method: "POST",
-      url: "/userItems",
-      headers,
-      payload,
-    })
-
-    expect(response.statusCode).toBe(204)
-    expect(response.body).toBe("")
-    expect(response.headers["cache-control"]).toBe("no-store")
-    expect(service.create).toHaveBeenCalledTimes(1)
-    expect(service.create).toHaveBeenCalledWith("access-token", payload)
   })
 
   it.each([
@@ -191,11 +169,11 @@ describe("UserItemController", () => {
     { payload: { note: "" } },
     { payload: { note: null } },
   ])(
-    "передаёт поля PATCH /userItems/:id без подстановки пропущенных значений: $payload",
+    "передаёт поля PATCH /item/:itemId/user без подстановки пропущенных значений: $payload",
     async ({ payload }) => {
       const response = await app.inject({
         method: "PATCH",
-        url: `/userItems/${id}`,
+        url: `/item/${itemId}/user`,
         headers,
         payload,
       })
@@ -205,7 +183,7 @@ describe("UserItemController", () => {
       expect(response.headers["cache-control"]).toBe("no-store")
       expect(service.update).toHaveBeenCalledTimes(1)
       expect(service.update).toHaveBeenCalledWith("access-token", {
-        id: new Types.ObjectId(id),
+        itemId: new Types.ObjectId(itemId),
         body: payload,
       })
     },
@@ -214,7 +192,7 @@ describe("UserItemController", () => {
   it("удаляет запись через DELETE и возвращает 204 без тела", async () => {
     const response = await app.inject({
       method: "DELETE",
-      url: `/userItems/${id}`,
+      url: `/item/${itemId}/user`,
       headers,
     })
 
@@ -224,7 +202,7 @@ describe("UserItemController", () => {
     expect(service.remove).toHaveBeenCalledTimes(1)
     expect(service.remove).toHaveBeenCalledWith(
       "access-token",
-      new Types.ObjectId(id),
+      new Types.ObjectId(itemId),
     )
   })
 
@@ -250,7 +228,7 @@ describe("UserItemController", () => {
     async (payload) => {
       const response = await app.inject({
         method: "POST",
-        url: `/userItems/${id}/attempts`,
+        url: `/item/${itemId}/user/attempts`,
         headers,
         payload,
       })
@@ -260,7 +238,7 @@ describe("UserItemController", () => {
       expect(response.headers["cache-control"]).toBe("no-store")
       expect(service.createAttempt).toHaveBeenCalledTimes(1)
       expect(service.createAttempt).toHaveBeenCalledWith("access-token", {
-        id: new Types.ObjectId(id),
+        itemId: new Types.ObjectId(itemId),
         body: payload,
       })
     },
@@ -280,7 +258,7 @@ describe("UserItemController", () => {
     async (payload) => {
       const response = await app.inject({
         method: "PATCH",
-        url: `/userItems/${id}/attempts/${attemptId}`,
+        url: `/item/${itemId}/user/attempts/${attemptId}`,
         headers,
         payload,
       })
@@ -290,7 +268,7 @@ describe("UserItemController", () => {
       expect(response.headers["cache-control"]).toBe("no-store")
       expect(service.updateAttempt).toHaveBeenCalledTimes(1)
       expect(service.updateAttempt).toHaveBeenCalledWith("access-token", {
-        id: new Types.ObjectId(id),
+        itemId: new Types.ObjectId(itemId),
         attemptId: new Types.ObjectId(attemptId),
         body: payload,
       })
@@ -298,54 +276,30 @@ describe("UserItemController", () => {
   )
 
   it.each([
-    {
-      method: "POST",
-      url: "/userItems",
-      payload: { itemId, status: "skipped" },
-    },
-    {
-      method: "POST",
-      url: "/userItems",
-      payload: { itemId, status: "blocked" },
-    },
-    { method: "POST", url: "/userItems", payload: { itemId } },
-    { method: "POST", url: "/userItems", payload: { itemId, status: null } },
-    { method: "POST", url: "/userItems", payload: { status: "planned" } },
-    {
-      method: "POST",
-      url: "/userItems",
-      payload: { itemId: "invalid", status: "planned" },
-    },
-    {
-      method: "POST",
-      url: "/userItems",
-      payload: { itemId, status: "unknown" },
-    },
-    {
-      method: "POST",
-      url: "/userItems",
-      payload: { itemId, status: "planned", rating: 9 },
-    },
-    { method: "PATCH", url: `/userItems/${id}`, payload: { status: null } },
-    { method: "PATCH", url: `/userItems/${id}`, payload: { isFavorite: null } },
-    { method: "PATCH", url: `/userItems/${id}`, payload: { rating: 0 } },
-    { method: "PATCH", url: `/userItems/${id}`, payload: { rating: "9" } },
-    { method: "PATCH", url: `/userItems/${id}`, payload: { note: 123 } },
-    { method: "PATCH", url: `/userItems/${id}`, payload: { itemId } },
-    { method: "PATCH", url: `/userItems/${id}`, payload: { user: itemId } },
-    { method: "PATCH", url: `/userItems/${id}`, payload: { attempts: [] } },
+    { method: "PATCH", url: `/item/${itemId}/user`, payload: { status: null } },
     {
       method: "PATCH",
-      url: `/userItems/${id}`,
+      url: `/item/${itemId}/user`,
+      payload: { isFavorite: null },
+    },
+    { method: "PATCH", url: `/item/${itemId}/user`, payload: { rating: 0 } },
+    { method: "PATCH", url: `/item/${itemId}/user`, payload: { rating: "9" } },
+    { method: "PATCH", url: `/item/${itemId}/user`, payload: { note: 123 } },
+    { method: "PATCH", url: `/item/${itemId}/user`, payload: { itemId } },
+    { method: "PATCH", url: `/item/${itemId}/user`, payload: { user: itemId } },
+    { method: "PATCH", url: `/item/${itemId}/user`, payload: { attempts: [] } },
+    {
+      method: "PATCH",
+      url: `/item/${itemId}/user`,
       payload: { status: "unknown" },
     },
     {
       method: "PATCH",
-      url: `/userItems/${id}`,
+      url: `/item/${itemId}/user`,
       payload: { isFavorite: "false" },
     },
-    { method: "PATCH", url: `/userItems/${id}`, payload: { rating: 11 } },
-    { method: "PATCH", url: `/userItems/${id}`, payload: { rating: 1.5 } },
+    { method: "PATCH", url: `/item/${itemId}/user`, payload: { rating: 11 } },
+    { method: "PATCH", url: `/item/${itemId}/user`, payload: { rating: 1.5 } },
   ] as const)(
     "возвращает 400 до вызова сервиса для $method $url с телом $payload",
     async ({ method, url, payload }) => {
@@ -387,7 +341,7 @@ describe("UserItemController", () => {
   ])("отклоняет некорректное тело создания попытки: %j", async (payload) => {
     const response = await app.inject({
       method: "POST",
-      url: `/userItems/${id}/attempts`,
+      url: `/item/${itemId}/user/attempts`,
       headers,
       payload,
     })
@@ -410,7 +364,7 @@ describe("UserItemController", () => {
   ])("отклоняет некорректное тело изменения попытки: %j", async (payload) => {
     const response = await app.inject({
       method: "PATCH",
-      url: `/userItems/${id}/attempts/${attemptId}`,
+      url: `/item/${itemId}/user/attempts/${attemptId}`,
       headers,
       payload,
     })
@@ -420,21 +374,21 @@ describe("UserItemController", () => {
   })
 
   it.each([
-    { method: "DELETE", url: "/userItems/invalid" },
-    { method: "PATCH", url: "/userItems/invalid", payload: { rating: 9 } },
+    { method: "DELETE", url: "/item/invalid/user" },
+    { method: "PATCH", url: "/item/invalid/user", payload: { rating: 9 } },
     {
       method: "POST",
-      url: "/userItems/invalid/attempts",
+      url: "/item/invalid/user/attempts",
       payload: { status: "completed" },
     },
     {
       method: "PATCH",
-      url: `/userItems/invalid/attempts/${attemptId}`,
+      url: `/item/invalid/user/attempts/${attemptId}`,
       payload: { progress: 1 },
     },
     {
       method: "PATCH",
-      url: `/userItems/${id}/attempts/invalid`,
+      url: `/item/${itemId}/user/attempts/invalid`,
       payload: { progress: 1 },
     },
   ] as const)(
@@ -452,39 +406,21 @@ describe("UserItemController", () => {
 
   it.each([
     {
-      method: "POST",
-      url: "/userItems/skip",
-      payload: { itemId },
-      serviceMethod: "skip",
-    },
-    {
-      method: "POST",
-      url: "/userItems/block",
-      payload: { itemId },
-      serviceMethod: "block",
-    },
-    {
-      method: "POST",
-      url: "/userItems",
-      payload: { itemId, status: "planned" },
-      serviceMethod: "create",
-    },
-    {
       method: "PATCH",
-      url: `/userItems/${id}`,
+      url: `/item/${itemId}/user`,
       payload: { rating: 9 },
       serviceMethod: "update",
     },
-    { method: "DELETE", url: `/userItems/${id}`, serviceMethod: "remove" },
+    { method: "DELETE", url: `/item/${itemId}/user`, serviceMethod: "remove" },
     {
       method: "POST",
-      url: `/userItems/${id}/attempts`,
+      url: `/item/${itemId}/user/attempts`,
       payload: { isCompleted: true },
       serviceMethod: "createAttempt",
     },
     {
       method: "PATCH",
-      url: `/userItems/${id}/attempts/${attemptId}`,
+      url: `/item/${itemId}/user/attempts/${attemptId}`,
       payload: { progress: 1 },
       serviceMethod: "updateAttempt",
     },
@@ -503,36 +439,38 @@ describe("UserItemController", () => {
   )
 
   it("не использует Bearer или refresh cookie вместо access cookie", async () => {
-    service.create.mockRejectedValue(new UnauthorizedException())
+    service.update.mockRejectedValue(new UnauthorizedException())
     const response = await app.inject({
-      method: "POST",
-      url: "/userItems",
+      method: "PATCH",
+      url: `/item/${itemId}/user`,
       headers: {
         authorization: "Bearer access-token",
         cookie: "__Host-refreshToken=refresh-token",
       },
-      payload: { itemId, status: "planned" },
+      payload: { status: "planned" },
     })
 
     expect(response.statusCode).toBe(401)
-    expect(service.create).toHaveBeenCalledWith(undefined, {
-      itemId,
-      status: EUserItemStatus.PLANNED,
+    expect(service.update).toHaveBeenCalledWith(undefined, {
+      itemId: new Types.ObjectId(itemId),
+      body: { status: EUserItemStatus.PLANNED },
     })
   })
 
-  it("сохраняет конфликт повторного добавления из сервиса", async () => {
-    service.create.mockRejectedValue(new ConflictException("Уже добавлено"))
+  it("передаёт конфликт несовместимых личных полей из сервиса", async () => {
+    service.update.mockRejectedValue(
+      new ConflictException("Несовместимые поля"),
+    )
     const response = await app.inject({
-      method: "POST",
-      url: "/userItems",
+      method: "PATCH",
+      url: `/item/${itemId}/user`,
       headers,
-      payload: { itemId, status: "planned" },
+      payload: { status: "skipped", rating: 8 },
     })
 
     expect(response.statusCode).toBe(409)
     expect(response.json()).toMatchObject({
-      error: { message: "Уже добавлено" },
+      error: { message: "Несовместимые поля" },
     })
   })
 
@@ -540,7 +478,7 @@ describe("UserItemController", () => {
     service.remove.mockRejectedValue(new NotFoundException("Запись не найдена"))
     const response = await app.inject({
       method: "DELETE",
-      url: `/userItems/${id}`,
+      url: `/item/${itemId}/user`,
       headers,
     })
 
@@ -554,14 +492,14 @@ describe("UserItemController", () => {
     service.update.mockRejectedValue(new BadRequestException("Нет изменений"))
     const response = await app.inject({
       method: "PATCH",
-      url: `/userItems/${id}`,
+      url: `/item/${itemId}/user`,
       headers,
       payload: {},
     })
 
     expect(response.statusCode).toBe(400)
     expect(service.update).toHaveBeenCalledWith("access-token", {
-      id: new Types.ObjectId(id),
+      itemId: new Types.ObjectId(itemId),
       body: {},
     })
     expect(response.json()).toMatchObject({
@@ -575,7 +513,7 @@ describe("UserItemController", () => {
     )
     const response = await app.inject({
       method: "POST",
-      url: `/userItems/${id}/attempts`,
+      url: `/item/${itemId}/user/attempts`,
       headers,
       payload: { isCompleted: false },
     })
@@ -592,7 +530,7 @@ describe("UserItemController", () => {
     )
     const response = await app.inject({
       method: "PATCH",
-      url: `/userItems/${id}/attempts/${attemptId}`,
+      url: `/item/${itemId}/user/attempts/${attemptId}`,
       headers,
       payload: { progress: 1 },
     })
@@ -609,11 +547,11 @@ describe("UserItemController", () => {
     { path: "rating", payload: { rating: 9 } },
     { path: "note", payload: { note: "Заметка" } },
   ])(
-    "не предоставляет удалённый PATCH /userItems/:id/$path",
+    "не предоставляет удалённый PATCH /item/:itemId/user/$path",
     async ({ path, payload }) => {
       const response = await app.inject({
         method: "PATCH",
-        url: `/userItems/${id}/${path}`,
+        url: `/item/${itemId}/user/${path}`,
         headers,
         payload,
       })
@@ -626,78 +564,35 @@ describe("UserItemController", () => {
     },
   )
 
-  it.each(["skip", "block"] as const)(
-    "создаёт исключение через %s с кодом 204 и запретом кеширования",
-    async (operation) => {
-      const exclusion = {
-        ...result,
-        status:
-          operation === "skip"
-            ? EUserItemStatus.SKIPPED
-            : EUserItemStatus.BLOCKED,
-        rating: null,
-        attempts: [],
-        expiresAt: operation === "skip" ? "2026-04-01T00:00:00.000Z" : null,
-      }
-      service[operation].mockResolvedValue(exclusion)
-      const response = await app.inject({
-        method: "POST",
-        url: "/userItems/" + operation,
-        headers,
-        payload: { itemId },
-      })
-      expect(response.statusCode).toBe(204)
-      expect(response.body).toBe("")
-      expect(response.headers["cache-control"]).toBe("no-store")
-      expect(service[operation]).toHaveBeenCalledWith("access-token", {
-        itemId,
-      })
-      expect(service.create).not.toHaveBeenCalled()
+  it.each([
+    {
+      method: "POST",
+      url: "/userItems",
+      payload: { itemId, status: "planned" },
     },
-  )
+    { method: "POST", url: "/userItems/skip", payload: { itemId } },
+    { method: "POST", url: "/userItems/block", payload: { itemId } },
+    { method: "PATCH", url: `/userItems/${id}`, payload: { rating: 8 } },
+    { method: "DELETE", url: `/userItems/${id}` },
+    { method: "POST", url: `/userItems/${id}/attempts`, payload: {} },
+    {
+      method: "PATCH",
+      url: `/userItems/${id}/attempts/${attemptId}`,
+      payload: { progress: 1 },
+    },
+  ] as const)(
+    "возвращает 404 на прежнем маршруте $method $url",
+    async (request) => {
+      const response = await app.inject({ ...request, headers })
 
-  it.each(["skip", "block"] as const)(
-    "отклоняет некорректное тело %s до вызова сервиса",
-    async (operation) => {
-      for (const payload of [
-        {},
-        { itemId: null },
-        { itemId: "invalid" },
-        { itemId, status: "planned" },
-        { itemId, rating: 8 },
-      ]) {
-        const response = await app.inject({
-          method: "POST",
-          url: "/userItems/" + operation,
-          headers,
-          payload,
-        })
-        expect(response.statusCode).toBe(400)
-        expect(service[operation]).not.toHaveBeenCalled()
+      expect(response.statusCode).toBe(404)
+      for (const mock of Object.values(service)) {
+        expect(mock).not.toHaveBeenCalled()
       }
     },
   )
 
-  it.each(["skip", "block"] as const)(
-    "сохраняет конфликт существующей записи для %s",
-    async (operation) => {
-      service[operation].mockRejectedValue(
-        new ConflictException("Запись уже существует"),
-      )
-      const response = await app.inject({
-        method: "POST",
-        url: "/userItems/" + operation,
-        headers,
-        payload: { itemId },
-      })
-      expect(response.statusCode).toBe(409)
-      expect(response.json()).toMatchObject({
-        error: { message: "Запись уже существует" },
-      })
-    },
-  )
-
-  it.each(["/userItems", `/userItems/${id}`])(
+  it.each(["/userItems", `/item/${itemId}/user`])(
     "не предоставляет GET-маршрут $url",
     async (url) => {
       const response = await app.inject({ method: "GET", url, headers })

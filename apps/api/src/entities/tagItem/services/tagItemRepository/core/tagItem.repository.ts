@@ -5,14 +5,13 @@ import type { AggregateOptions, HydratedDocument, Model } from "mongoose"
 import { TagItemBulkRepository } from "@entities/tagItem/services/tagItemBulkRepository"
 import { TagItemMutationService } from "@entities/tagItem/services/tagItemMutationService"
 import { TagItemWriteRepository } from "@entities/tagItem/services/tagItemWriteRepository"
-import { AggregationBuilder } from "@infrastructure/database/services/aggregationBuilder"
 import { MongoAggregationRepository } from "@infrastructure/database/services/mongoAggregationRepository"
 import { MongoPaginationRepository } from "@infrastructure/database/services/mongoPaginationRepository"
 import { MongoReadRepository } from "@infrastructure/database/services/mongoReadRepository"
 
 import { TagItem } from "../../../schemas/tagItem.schema"
-import { createMatchedTagKeysLookup } from "../functions/aggregationPipelines/createMatchedTagKeysLookup"
 import type { ICheckTagItemKeysProps } from "../types/ICheckTagItemKeysProps"
+import { createTagItemKeysPipeline } from "../functions/aggregationPipelines/createTagItemKeysPipeline"
 
 @Injectable()
 class TagItemRepository {
@@ -44,18 +43,8 @@ class TagItemRepository {
     props: ICheckTagItemKeysProps,
     options?: Pick<AggregateOptions, "session">,
   ) {
-    const { itemId, group, keys } = props
-
-    const pipeline = new AggregationBuilder()
-      .match({ item: itemId })
-      .use(createMatchedTagKeysLookup(group, keys))
-      .match({ "matchedTag.0": { $exists: true } })
-      .limit(1)
-      .project({ _id: 1 })
-      .build()
-
     const records = await this.aggregation.aggregate<{ _id: unknown }>(
-      pipeline,
+      createTagItemKeysPipeline(props),
       options,
     )
 

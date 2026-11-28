@@ -9,8 +9,9 @@ import { AuthService } from "@endpoints/auth/services/authService"
 import { resolveMediaUrl } from "@endpoints/shared/functions/resolveMediaUrl"
 
 import { UserSessionRepository } from "@entities/userSession/services/userSessionRepository"
-import { UserItemRepository } from "@entities/userItem/services/userItemRepository"
+import { UserSettingsRepository } from "@entities/userSettings/services/userSettingsRepository"
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
+import { ELanguage } from "@entities/shared/schemas/ELanguage"
 import { UserRepository } from "@entities/user/services/userRepository"
 import { MongoTransactionService } from "@infrastructure/database/services/mongoTransactionService"
 import { compareHash } from "@infrastructure/security/functions/compareHash"
@@ -20,11 +21,10 @@ import { isNil } from "@shared/functions/checks/isNil"
 import { requestContext } from "@shared/functions/context/requestContext"
 
 import type { WhoamiResponseDto } from "../dto/whoami.response"
-import type { LibraryContinueBodyDto } from "../dto/libraryContinue.body"
-import type { LibraryContinueResponseDto } from "../dto/libraryContinue.response"
 import type { UsernameBodyDto } from "../dto/username.body"
 import type { DisplayNameBodyDto } from "../dto/displayName.body"
 import type { PasswordBodyDto } from "../dto/password.body"
+import type { AccountSettingsBodyDto } from "../dto/accountSettings.body"
 
 @Injectable()
 class AccountService {
@@ -33,8 +33,8 @@ class AccountService {
     private readonly userSessionRepository: UserSessionRepository,
     private readonly authService: AuthService,
     private readonly transactionService: MongoTransactionService,
-    private readonly userItemRepository: UserItemRepository,
     private readonly storageService: StorageService,
+    private readonly userSettingsRepository: UserSettingsRepository,
   ) {}
 
   async updatePassword(accessToken: unknown, body: PasswordBodyDto) {
@@ -169,19 +169,41 @@ class AccountService {
     }
   }
 
+  async updateSettings(accessToken: unknown, body: AccountSettingsBodyDto) {
+    const payload = await this.authService.verifyAccessToken(accessToken)
+    const [session, user] = await Promise.all([
+      this.authService.getSession(payload),
+      this.userRepository.read.findById(payload.sub, { _id: 1 }),
+    ])
+
+    if (isNil(session) || isNil(user)) {
+      throw new UnauthorizedException(DICTIONARY.auth.unauthorized)
+    }
+
+    await this.userSettingsRepository.write.updateByFilter(
+      { user: user._id },
+      { $set: { locale: body.language } },
+      { upsert: true, projection: { _id: 1 } },
+    )
+    requestContext.set("userId", payload.sub)
+  }
+
   async whoami(accessToken: unknown): Promise<WhoamiResponseDto> {
     const payload = await this.authService.verifyAccessToken(accessToken)
 
-    const [session, user] = await Promise.all([
+    const [session, user, settings] = await Promise.all([
       this.authService.getSession(payload),
       this.userRepository.read.findById(payload.sub, {
         _id: 1,
         username: 1,
         displayName: 1,
         avatar: 1,
-        email: 1,
         role: 1,
       }),
+      this.userSettingsRepository.read.findOne(
+        { user: new Types.ObjectId(payload.sub) },
+        { locale: 1 },
+      ),
     ])
 
     if (isNil(session) || isNil(user)) {
@@ -196,8 +218,8 @@ class AccountService {
         username: user.username,
         displayName: user.displayName,
         avatarUrl: resolveMediaUrl(user.avatar, this.storageService) ?? null,
-        email: user.email ?? null,
         role: user.role,
+        language: settings?.locale ?? ELanguage.RUSSIAN,
       },
       session: {
         sessionId: session._id.toHexString(),
@@ -205,31 +227,6 @@ class AccountService {
         expiresAt: session.expiresAt.toISOString(),
       },
     }
-  }
-
-  async readLibraryContinue(
-    accessToken: unknown,
-    body: LibraryContinueBodyDto,
-  ): Promise<LibraryContinueResponseDto> {
-    const payload = await this.authService.verifyAccessToken(accessToken)
-
-    const [session, user] = await Promise.all([
-      this.authService.getSession(payload),
-      this.userRepository.read.findById(payload.sub, { _id: 1 }),
-    ])
-
-    if (isNil(session) || isNil(user)) {
-      throw new UnauthorizedException(DICTIONARY.auth.unauthorized)
-    }
-
-    requestContext.set("userId", user._id.toHexString())
-
-    const status = await this.userItemRepository.readLibraryContinueStatus(
-      user._id,
-      body.types,
-    )
-
-    return { status: status ?? "none" }
   }
 }
 

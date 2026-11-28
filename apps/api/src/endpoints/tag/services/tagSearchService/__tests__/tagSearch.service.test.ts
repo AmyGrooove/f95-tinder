@@ -33,8 +33,7 @@ describe("TagSearchService", () => {
 
     await expect(
       service.search({
-        groups: { allOf: [null, ETagGroup.GENRE] },
-        limit: 10,
+        groups: [{ allOf: [null, ETagGroup.GENRE] }],
       }),
     ).resolves.toEqual({ items: [], nextCursor: null })
     expect(cache.get).not.toHaveBeenCalled()
@@ -44,9 +43,9 @@ describe("TagSearchService", () => {
   it("отклоняет невалидный курсор до чтения индекса", async () => {
     const { cache, index, service } = setup()
 
-    await expect(
-      service.search({ limit: 10, cursor: "broken" }),
-    ).rejects.toThrow(BadRequestException)
+    await expect(service.search({ cursor: "broken" })).rejects.toThrow(
+      BadRequestException,
+    )
     expect(cache.get).not.toHaveBeenCalled()
     expect(index.search).not.toHaveBeenCalled()
   })
@@ -55,7 +54,7 @@ describe("TagSearchService", () => {
     const { cache, index, service } = setup()
     cache.get.mockRejectedValueOnce(new Error("Cache unavailable"))
 
-    await expect(service.search({ limit: 10 })).rejects.toThrow(
+    await expect(service.search({})).rejects.toThrow(
       ServiceUnavailableException,
     )
     expect(cache.get).toHaveBeenCalledWith(TAG_SEARCH_SETTINGS.checkpointKey)

@@ -7,7 +7,14 @@
 
 ## Локальная разработка
 
-При первом запуске скопируйте `apps/api/.env.example` в `apps/api/.env`, а `apps/web/.env.example` в `apps/web/.env.local`. Установите зависимости в обоих приложениях. Запустите Docker Desktop в режиме Linux-контейнеров и выполните из корня репозитория:
+Для локальной разработки нужны Node.js 24 или новее, pnpm 12.5.1 и Docker Desktop в режиме Linux-контейнеров. При первом запуске скопируйте `apps/api/.env.example` в `apps/api/.env`, а `apps/web/.env.example` в `apps/web/.env.local`. Установите зависимости из корня репозитория.
+
+```powershell
+pnpm --dir apps/api install
+pnpm --dir apps/web install
+```
+
+Запустите Docker Desktop и поднимите локальные сервисы.
 
 ```powershell
 pnpm dev:docker
@@ -20,6 +27,6 @@ pnpm dev:api
 pnpm dev:web
 ```
 
-Web доступен на [localhost:3001](http://localhost:3001), Swagger — на [localhost:3000/docs](http://localhost:3000/docs), а публичные объекты Garage — на `http://bisky.localhost:3902`. Настройки Resend задаются в `apps/api/.env`.
+Web доступен на [localhost:3001](http://localhost:3001), Swagger — на [localhost:3000/docs](http://localhost:3000/docs), а публичные объекты Garage — на `http://bisky.localhost:3902`. Для входа в [локальную базу знаний](http://localhost:3000/knowledge/) используйте значения `KNOWLEDGE_USERNAME` и `KNOWLEDGE_PASSWORD` из `apps/api/.env`. В этом же файле задаются настройки Resend.
 
 Для остановки инфраструктуры выполните `docker compose stop` из корня. Данные хранятся в именованных томах Docker.

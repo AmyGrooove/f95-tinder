@@ -106,7 +106,7 @@ describe("SessionController", () => {
         first,
         { ...account.session, createdAt, userAgent: null },
       ].map((session) => ({
-        id: session._id.toHexString(),
+        sessionId: session._id.toHexString(),
         userAgent: session.userAgent,
         country: session.country,
         createdAt: session.createdAt.toISOString(),

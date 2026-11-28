@@ -19,6 +19,7 @@ import { SEARCH_SETTINGS } from "@endpoints/search/static/SEARCH_SETTINGS"
 import { ItemRepository } from "@entities/item/services/itemRepository"
 import { ItemCollectionRepository } from "@entities/itemCollection/services/itemCollectionRepository"
 import { ItemStatsRepository } from "@entities/itemStats/services/itemStatsRepository"
+import { SiteRatingsStatsRepository } from "@entities/siteStats/services/siteRatingsStatsRepository"
 import { UserRepository } from "@entities/user/services/userRepository"
 import { UserCollectionRepository } from "@entities/userCollection/services/userCollectionRepository"
 import { UserItemRepository } from "@entities/userItem/services/userItemRepository"
@@ -56,6 +57,9 @@ describe("SiteSearchService", () => {
   const itemStats = {
     read: { findMany: jest.fn<ItemStatsRepository["read"]["findMany"]>() },
   }
+  const siteRatings = {
+    readAverage: jest.fn<SiteRatingsStatsRepository["readAverage"]>(),
+  }
   const users = {
     read: {
       findMany:
@@ -71,8 +75,8 @@ describe("SiteSearchService", () => {
   const collections = {
     readAvailableItemCountsByIds:
       jest.fn<CollectionRepository["readAvailableItemCountsByIds"]>(),
-    readRatingAveragesByIds:
-      jest.fn<CollectionRepository["readRatingAveragesByIds"]>(),
+    readRatingSummariesByIds:
+      jest.fn<CollectionRepository["readRatingSummariesByIds"]>(),
     read: {
       findMany:
         jest.fn<
@@ -102,6 +106,7 @@ describe("SiteSearchService", () => {
         { provide: UserItemRepository, useValue: {} },
         { provide: UserCollectionRepository, useValue: {} },
         { provide: ItemStatsRepository, useValue: itemStats },
+        { provide: SiteRatingsStatsRepository, useValue: siteRatings },
         { provide: ItemCollectionRepository, useValue: {} },
         { provide: StorageService, useValue: {} },
       ],
@@ -118,10 +123,11 @@ describe("SiteSearchService", () => {
     }))
     items.readPosterCardsByIds.mockResolvedValue([])
     itemStats.read.findMany.mockResolvedValue([])
+    siteRatings.readAverage.mockResolvedValue(null)
     users.read.findMany.mockResolvedValue([])
     collections.read.findMany.mockResolvedValue([])
     collections.readAvailableItemCountsByIds.mockResolvedValue([])
-    collections.readRatingAveragesByIds.mockResolvedValue(new Map())
+    collections.readRatingSummariesByIds.mockResolvedValue(new Map())
   })
 
   afterEach(async () => module?.close())
@@ -130,13 +136,7 @@ describe("SiteSearchService", () => {
     await service.search(
       Object.assign(new SearchBodyDto(), {
         search: "orbit",
-        limit: 10,
-        items: {
-          sort: ESort.TITLE,
-          language: ELanguage.ENGLISH,
-        },
-        users: { sort: ESort.DISPLAY_NAME },
-        collections: { sort: ESort.UPDATED_AT },
+        sorting: { sort: ESort.TITLE, language: ELanguage.ENGLISH },
       }),
     )
     expect(search.search).toHaveBeenCalledWith(
@@ -150,10 +150,26 @@ describe("SiteSearchService", () => {
       }),
     )
     expect(search.search).toHaveBeenCalledWith(
+      SEARCH_SETTINGS.indexes.collections,
+      "orbit",
+      expect.objectContaining({ sort: ["sortTitle.en:asc", "id:asc"] }),
+    )
+    expect(search.search).toHaveBeenCalledTimes(2)
+
+    await service.search({
+      search: "orbit",
+      sorting: { sort: ESort.DISPLAY_NAME },
+    })
+    expect(search.search).toHaveBeenLastCalledWith(
       SEARCH_SETTINGS.indexes.users,
       "orbit",
       expect.objectContaining({ sort: ["sortDisplayName:asc", "id:asc"] }),
     )
+
+    await service.search({
+      search: "orbit",
+      sorting: { sort: ESort.UPDATED_AT },
+    })
     expect(search.search).toHaveBeenCalledWith(
       SEARCH_SETTINGS.indexes.collections,
       "orbit",
@@ -214,31 +230,34 @@ describe("SiteSearchService", () => {
     ])
     expect(result).toEqual({
       items: [first, last].map((id) => ({
-        id: String(id),
+        itemId: String(id),
         type: "movie",
         title: { ru: "Актуальное название", en: null },
-        media: [],
-        rating: null,
-        userRating: null,
-        userStatus: null,
+        posterUrl: null,
+        ratingAverage: null,
+        viewer: null,
       })),
       users: [first, last].map((id) => ({
-        id: String(id),
+        userId: String(id),
         username: "username",
         displayName: "Имя",
         avatarUrl: null,
       })),
       collections: [first, last].map((id) => ({
-        id: String(id),
+        collectionId: String(id),
         type: "custom",
         title: { ru: "Подборка", en: null },
-        media: [],
+        posterUrl: null,
         author: id.equals(first)
-          ? { id: String(first), avatar: null, displayName: "Имя" }
+          ? {
+              userId: String(first),
+              username: "username",
+              avatarUrl: null,
+              displayName: "Имя",
+            }
           : null,
         isSiteCollection: !id.equals(first),
-        itemCount: 0,
-        ratingAverage: null,
+        summary: { itemCount: 0, ratingAverage: null, ratingsCount: 0 },
       })),
       nextCursor: null,
     })
@@ -272,14 +291,14 @@ describe("SiteSearchService", () => {
     const result = await service.search(
       Object.assign(new SearchBodyDto(), {
         search: "orbit",
-        limit: 10,
-        items: {
+        entities: { anyOf: [ESearchGroup.ITEMS] },
+        sorting: {
           sort: ESort.RELEVANCE,
           direction: ESortDirection.ASC,
         },
       }),
     )
-    expect(result.items.map((item) => item.id)).toEqual(
+    expect(result.items.map((item) => item.itemId)).toEqual(
       ids.slice(-2).map(String),
     )
     expect(items.readPosterCardsByIds).toHaveBeenCalledWith([
@@ -321,9 +340,8 @@ describe("SiteSearchService", () => {
     )
     const body = Object.assign(new SearchBodyDto(), {
       search: "orbit",
-      limit: 10,
       entities: { anyOf: [ESearchGroup.ITEMS] },
-      items: {
+      sorting: {
         sort: ESort.RELEVANCE,
         direction: ESortDirection.ASC,
       },
@@ -341,13 +359,15 @@ describe("SiteSearchService", () => {
       cursor: second.nextCursor ?? undefined,
     })
 
-    expect(first.items.map((item) => item.id)).toEqual(
+    expect(first.items.map((item) => item.itemId)).toEqual(
       [ids[12], ...ids.slice(0, 9)].map(String),
     )
-    expect(second.items.map((item) => item.id)).toEqual(
+    expect(second.items.map((item) => item.itemId)).toEqual(
       [...ids.slice(9, 12), ...ids.slice(13, 20)].map(String),
     )
-    expect(last.items.map((item) => item.id)).toEqual(ids.slice(20).map(String))
+    expect(last.items.map((item) => item.itemId)).toEqual(
+      ids.slice(20).map(String),
+    )
     expect(last.nextCursor).toBeNull()
   })
 
@@ -363,7 +383,8 @@ describe("SiteSearchService", () => {
         service.search(
           Object.assign(new SearchBodyDto(), {
             search: "orbit",
-            users: {
+            entities: { anyOf: [ESearchGroup.USERS] },
+            sorting: {
               sort: ESort.RELEVANCE,
               direction: ESortDirection.ASC,
             },
@@ -414,7 +435,7 @@ describe("SiteSearchService", () => {
       SEARCH_SETTINGS.indexes.items,
       "orbit",
       expect.objectContaining({
-        limit: 21,
+        limit: 11,
         filter: [
           'tagIds = "507f1f77bcf86cd799439011"',
           'tagIds IN ["507f1f77bcf86cd799439012"]',
@@ -455,7 +476,6 @@ describe("SiteSearchService", () => {
     await expect(
       service.search({
         search: "orbit",
-        limit: 20,
         entities: {
           noneOf: [
             ESearchGroup.ITEMS,
@@ -468,7 +488,6 @@ describe("SiteSearchService", () => {
     await expect(
       service.search({
         search: "orbit",
-        limit: 20,
         entities: { anyOf: [ESearchGroup.COLLECTIONS] },
         collections: {
           collectionTypes: {
@@ -503,7 +522,6 @@ describe("SiteSearchService", () => {
     })
     const body = Object.assign(new SearchBodyDto(), {
       search: "orbit",
-      limit: 10,
       entities: {
         allOf: [ESearchGroup.ITEMS],
         anyOf: [ESearchGroup.USERS],
@@ -524,15 +542,12 @@ describe("SiteSearchService", () => {
       service.search({ ...body, search: "nebula", cursor }),
     ).rejects.toBeInstanceOf(BadRequestException)
     await expect(
-      service.search({ ...body, limit: 20, cursor }),
-    ).rejects.toBeInstanceOf(BadRequestException)
-    await expect(
       service.search({ ...body, items: { rating: { min: 7 } }, cursor }),
     ).rejects.toBeInstanceOf(BadRequestException)
     await expect(
       service.search({
         ...body,
-        items: { sort: ESort.RATING },
+        sorting: { sort: ESort.RATING },
         cursor,
       }),
     ).rejects.toBeInstanceOf(BadRequestException)
@@ -575,24 +590,23 @@ describe("SiteSearchService", () => {
     const body = Object.assign(new SearchBodyDto(), {
       search: "orbit",
       entities: { anyOf: [ESearchGroup.ITEMS] },
-      limit: 50,
     })
     let cursor: string | null = null
 
-    for (let page = 0; page < 200; page += 1) {
+    for (let page = 0; page < 1000; page += 1) {
       const response = await service.search({
         ...body,
         cursor: cursor ?? undefined,
       })
       cursor = response.nextCursor
-      expect(cursor).toEqual(page < 199 ? expect.any(String) : null)
+      expect(cursor).toEqual(page < 999 ? expect.any(String) : null)
     }
 
-    expect(search.search).toHaveBeenCalledTimes(200)
+    expect(search.search).toHaveBeenCalledTimes(1000)
     expect(search.search).toHaveBeenLastCalledWith(
       SEARCH_SETTINGS.indexes.items,
       "orbit",
-      expect.objectContaining({ offset: 9950, limit: 50 }),
+      expect.objectContaining({ offset: 9990, limit: 10 }),
     )
   })
 

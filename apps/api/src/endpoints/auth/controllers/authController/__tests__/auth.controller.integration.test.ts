@@ -195,7 +195,7 @@ describe("AuthController", () => {
       const account = await createAccount(kind)
       const response = await app.inject({
         method: "POST",
-        url: kind === "password" ? "/auth/login" : "/auth/login/code",
+        url: kind === "password" ? "/auth/login/password" : "/auth/login/code",
         remoteAddress: "77.88.8.8",
         headers: { origin: "http://localhost", "user-agent": "login-browser" },
         payload:
@@ -261,7 +261,7 @@ describe("AuthController", () => {
       )
       const response = await app.inject({
         method: "POST",
-        url: "/auth/login",
+        url: "/auth/login/password",
         headers: account.headers,
         payload: {
           username:
@@ -315,25 +315,25 @@ describe("AuthController", () => {
   )
 
   it.each([
-    { url: "/auth/login", payload: {} },
+    { url: "/auth/login/password", payload: {} },
     {
-      url: "/auth/login",
+      url: "/auth/login/password",
       payload: { username: "bad name!", password: "Password-123" },
     },
     {
-      url: "/auth/login",
+      url: "/auth/login/password",
       payload: { username: "username", password: "short" },
     },
     {
-      url: "/auth/login",
+      url: "/auth/login/password",
       payload: { username: "username", password: "я".repeat(37) },
     },
     {
-      url: "/auth/login",
+      url: "/auth/login/password",
       payload: { username: 123, password: "Password-123" },
     },
     {
-      url: "/auth/login",
+      url: "/auth/login/password",
       payload: {
         username: "username",
         password: "Password-123",
@@ -494,7 +494,7 @@ describe("AuthController", () => {
 
   it.each([
     "/auth/register",
-    "/auth/login",
+    "/auth/login/password",
     "/auth/login/code",
     "/auth/logout",
   ])("отклоняет посторонний Origin для %s без изменения базы", async (url) => {
@@ -517,7 +517,7 @@ describe("AuthController", () => {
   it.each([
     { url: "/auth/register", limit: 2, status: 201, payload: undefined },
     {
-      url: "/auth/login",
+      url: "/auth/login/password",
       limit: 5,
       status: 401,
       payload: { username: "unknownuser", password: "Password-123" },

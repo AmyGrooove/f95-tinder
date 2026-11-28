@@ -7,7 +7,7 @@ import {
   Post,
   Res,
 } from "@nestjs/common"
-import { ApiConsumes, ApiTags } from "@nestjs/swagger"
+import { ApiBody, ApiConsumes } from "@nestjs/swagger"
 import { Throttle } from "@nestjs/throttler"
 
 import {
@@ -24,7 +24,6 @@ import {
   ConfirmPasswordResetBodyDto,
 } from "@endpoints/auth/services/passwordResetService"
 
-@ApiTags(SWAGGER_DICTIONARY.tags.passwordReset)
 @Controller("auth/password/reset")
 class PasswordResetController {
   constructor(
@@ -37,8 +36,22 @@ class PasswordResetController {
   @Header("Cache-Control", "no-store")
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiConsumes("application/json", "application/x-www-form-urlencoded")
+  @ApiBody({
+    type: ConfirmPasswordResetBodyDto,
+    examples: {
+      confirm: {
+        summary: "Пример запроса",
+        value: {
+          email: "anna@example.com",
+          code: "042731",
+          newPassword: "DifferentPassword57!",
+        },
+      },
+    },
+  })
   @ApiEndpoint({
     operationId: "AuthController_confirmPasswordReset",
+    tags: [SWAGGER_DICTIONARY.tags.passwordReset],
     summary: SWAGGER_DICTIONARY.auth.confirmPasswordReset.summary,
     description: SWAGGER_DICTIONARY.auth.confirmPasswordReset.description,
     response: {
@@ -82,8 +95,18 @@ class PasswordResetController {
   @Header("Cache-Control", "no-store")
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiConsumes("application/json", "application/x-www-form-urlencoded")
+  @ApiBody({
+    type: PasswordResetBodyDto,
+    examples: {
+      request: {
+        summary: "Пример запроса",
+        value: { email: "anna@example.com" },
+      },
+    },
+  })
   @ApiEndpoint({
     operationId: "AuthController_requestPasswordReset",
+    tags: [SWAGGER_DICTIONARY.tags.passwordReset],
     summary: SWAGGER_DICTIONARY.auth.requestPasswordReset.summary,
     description: SWAGGER_DICTIONARY.auth.requestPasswordReset.description,
     response: {

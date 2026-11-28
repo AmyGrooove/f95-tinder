@@ -28,9 +28,6 @@ class UserLibraryViewerResponseDto {
     oneOf: [{ type: "integer", minimum: 1, maximum: 10 }, { type: "null" }],
   })
   rating: number | null
-
-  @ApiProperty({ type: Boolean })
-  isFavorite: boolean
 }
 
 class UserLibraryMovieResponseDto {
@@ -61,26 +58,8 @@ class UserLibraryGameResponseDto {
   fullCompletionDuration: number | null
 }
 
-@ApiExtraModels(
-  UserLibraryMovieResponseDto,
-  UserLibrarySeriesResponseDto,
-  UserLibraryGameResponseDto,
-  UserLibraryProgressResponseDto,
-  UserLibraryViewerResponseDto,
-)
-class UserLibraryItemResponseDto {
-  @ApiProperty({ type: String, description: card.itemId })
-  itemId: string
-
-  @ApiProperty({ enum: EItemType })
-  type: EItemType
-
-  @ApiProperty({ type: LanguageTextResponseDto })
-  title: LanguageTextResponseDto
-
-  @ApiProperty({ type: String, nullable: true, description: card.posterUrl })
-  posterUrl: string | null
-
+@ApiExtraModels(UserLibraryProgressResponseDto)
+class UserLibraryOwnerResponseDto {
   @ApiProperty({ enum: USER_ITEM_LIBRARY_STATUSES, description: card.status })
   status: TLibraryStatus
 
@@ -88,23 +67,30 @@ class UserLibraryItemResponseDto {
   isFavorite: boolean
 
   @ApiProperty({
-    type: "integer",
-    nullable: true,
-    minimum: 1,
-    maximum: 10,
+    oneOf: [{ type: "integer", minimum: 1, maximum: 10 }, { type: "null" }],
     description: card.rating,
   })
   rating: number | null
 
-  @ApiProperty({
-    type: Number,
-    nullable: true,
-    minimum: 1,
-    maximum: 10,
-    description: SWAGGER_DICTIONARY.item.rating,
-  })
-  ratingAverage: number | null
+  @ApiProperty({ type: String, description: card.userItemId })
+  userItemId: string
 
+  @ApiProperty({
+    oneOf: [
+      { $ref: getSchemaPath(UserLibraryProgressResponseDto) },
+      { type: "null" },
+    ],
+    description: card.progress,
+  })
+  progress: UserLibraryProgressResponseDto | null
+}
+
+@ApiExtraModels(
+  UserLibraryMovieResponseDto,
+  UserLibrarySeriesResponseDto,
+  UserLibraryGameResponseDto,
+)
+class UserLibraryDetailsResponseDto {
   @ApiProperty({
     oneOf: [
       { $ref: getSchemaPath(UserLibraryMovieResponseDto) },
@@ -131,18 +117,33 @@ class UserLibraryItemResponseDto {
     description: card.game.description,
   })
   game: UserLibraryGameResponseDto | null
+}
 
-  @ApiProperty({ type: String, description: card.userItemId })
-  userItemId: string
+@ApiExtraModels(UserLibraryViewerResponseDto)
+class UserLibraryItemResponseDto {
+  @ApiProperty({ type: String, description: card.itemId })
+  itemId: string
+
+  @ApiProperty({ enum: EItemType })
+  type: EItemType
+
+  @ApiProperty({ type: LanguageTextResponseDto })
+  title: LanguageTextResponseDto
 
   @ApiProperty({
-    oneOf: [
-      { $ref: getSchemaPath(UserLibraryProgressResponseDto) },
-      { type: "null" },
-    ],
-    description: card.progress,
+    oneOf: [{ type: "string" }, { type: "null" }],
+    description: card.posterUrl,
   })
-  progress: UserLibraryProgressResponseDto | null
+  posterUrl: string | null
+
+  @ApiProperty({ type: UserLibraryOwnerResponseDto, description: card.owner })
+  owner: UserLibraryOwnerResponseDto
+
+  @ApiProperty({
+    type: UserLibraryDetailsResponseDto,
+    description: card.details,
+  })
+  details: UserLibraryDetailsResponseDto
 
   @ApiProperty({
     oneOf: [
@@ -155,10 +156,10 @@ class UserLibraryItemResponseDto {
 }
 
 class UserLibraryResponseDto {
-  @ApiProperty({ type: [UserLibraryItemResponseDto] })
+  @ApiProperty({ type: [UserLibraryItemResponseDto], maxItems: 20 })
   items: UserLibraryItemResponseDto[]
 
-  @ApiProperty({ type: String, nullable: true })
+  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
   nextCursor: string | null
 }
 

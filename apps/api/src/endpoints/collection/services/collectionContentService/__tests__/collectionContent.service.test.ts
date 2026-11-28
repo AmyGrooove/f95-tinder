@@ -4,7 +4,7 @@ import { Test } from "@nestjs/testing"
 import { Types } from "mongoose"
 import { CollectionRepository } from "@entities/collection/services/collectionRepository"
 import { ItemCollectionRepository } from "@entities/itemCollection/services/itemCollectionRepository"
-import { UserCollectionRepository } from "@entities/userCollection/services/userCollectionRepository"
+import { SiteRatingsStatsRepository } from "@entities/siteStats/services/siteRatingsStatsRepository"
 import { CollectionAuthService } from "@endpoints/collection/services/collectionAuthService"
 import { CursorService } from "@infrastructure/cache/services/cursorService"
 import { StorageService } from "@infrastructure/storage/services/storageService"
@@ -19,7 +19,14 @@ describe("CollectionContentService", () => {
         CollectionContentService,
         { provide: CollectionRepository, useValue: { findNotDeletedById } },
         { provide: ItemCollectionRepository, useValue: { readContentSlice } },
-        { provide: UserCollectionRepository, useValue: {} },
+        {
+          provide: SiteRatingsStatsRepository,
+          useValue: {
+            readAverage: jest
+              .fn<SiteRatingsStatsRepository["readAverage"]>()
+              .mockResolvedValue(null),
+          },
+        },
         { provide: CollectionAuthService, useValue: {} },
         { provide: StorageService, useValue: {} },
         CursorService,
@@ -44,16 +51,13 @@ describe("CollectionContentService", () => {
     await expect(service.getItems({ id, query: {} })).resolves.toEqual({
       nextCursor: null,
       blocks: [{ type: "text", content: { ru: "Вступление", en: null } }],
-      isHidden: false,
     })
     expect(readContentSlice).toHaveBeenCalledWith({
       collectionId: id,
       groupIds: [],
       isGrouped: true,
       after: undefined,
-      limit: 51,
-      rating: undefined,
-      search: undefined,
+      limit: 21,
       sort: undefined,
       types: undefined,
       userId: undefined,

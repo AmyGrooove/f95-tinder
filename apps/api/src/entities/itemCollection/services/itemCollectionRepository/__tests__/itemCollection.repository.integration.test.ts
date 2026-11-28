@@ -175,16 +175,13 @@ describe("ItemCollectionRepository", () => {
       userId,
     }
 
-    await expect(repository.readAvailableCounts(selection)).resolves.toEqual({
-      total: 2,
-      completed: 0,
-    })
+    await expect(repository.readAvailableCount(selection)).resolves.toBe(2)
+    await expect(repository.readProgressCount(selection, userId)).resolves.toBe(
+      1,
+    )
     await expect(
-      repository.readAvailableCounts(selection, userId),
-    ).resolves.toEqual({ total: 2, completed: 1 })
-    await expect(
-      repository.readAvailableCounts({ ...selection, groupIds: [] }),
-    ).resolves.toEqual({ total: 0, completed: 0 })
+      repository.readAvailableCount({ ...selection, groupIds: [] }),
+    ).resolves.toBe(0)
     const cards = await repository.readContentSlice(page)
     expect(cards.map(({ item }) => item._id)).toEqual([first, second])
     expect(cards[0].viewerItem).toMatchObject({

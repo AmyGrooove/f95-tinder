@@ -1,11 +1,14 @@
 import { ApiPropertyOptional, PickType } from "@nestjs/swagger"
+import { Type } from "class-transformer"
 import {
   IsBoolean,
   IsEnum,
   IsIn,
+  IsObject,
   Matches,
   MaxLength,
   ValidateIf,
+  ValidateNested,
 } from "class-validator"
 
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
@@ -26,23 +29,10 @@ const COLLECTION_ITEM_SORTS = [
 
 type TCollectionItemSort = ECollectionSort.COLLECTION | TCollectionContentSort
 
-class ItemCollectionsBodyDto extends PickType(QueryFieldsDto, [
-  "search",
-  "rating",
-  "types",
-  "limit",
-  "cursor",
+class CollectionItemsSortingDto extends PickType(QueryFieldsDto, [
   "direction",
   "language",
 ]) {
-  @ApiPropertyOptional({ maxLength: 150, pattern: BASE64URL.source })
-  @MaxLength(150)
-  @Matches(BASE64URL)
-  declare cursor?: string
-
-  @ApiPropertyOptional({ default: 50 })
-  declare limit?: QueryFieldsDto["limit"]
-
   @ApiPropertyOptional({
     enum: COLLECTION_ITEM_SORTS,
     default: ECollectionSort.COLLECTION,
@@ -50,6 +40,26 @@ class ItemCollectionsBodyDto extends PickType(QueryFieldsDto, [
   @ValidateIf((_object, value: unknown) => !isUndefined(value))
   @IsIn(COLLECTION_ITEM_SORTS)
   sort?: TCollectionItemSort
+}
+
+class ItemCollectionsBodyDto extends PickType(QueryFieldsDto, [
+  "types",
+  "cursor",
+]) {
+  @ApiPropertyOptional({ maxLength: 150, pattern: BASE64URL.source })
+  @MaxLength(150)
+  @Matches(BASE64URL)
+  declare cursor?: string
+
+  @ApiPropertyOptional({
+    type: CollectionItemsSortingDto,
+    description: SWAGGER_DICTIONARY.collection.itemsSorting,
+  })
+  @ValidateIf((_object, value: unknown) => !isUndefined(value))
+  @IsObject()
+  @Type(() => CollectionItemsSortingDto)
+  @ValidateNested()
+  sorting?: CollectionItemsSortingDto
 
   @ApiPropertyOptional({
     enum: ECollectionMode,
@@ -58,15 +68,6 @@ class ItemCollectionsBodyDto extends PickType(QueryFieldsDto, [
   @ValidateIf((_object, value: unknown) => !isUndefined(value))
   @IsEnum(ECollectionMode)
   mode?: ECollectionMode
-
-  @ApiPropertyOptional({
-    type: Boolean,
-    default: false,
-    description: SWAGGER_DICTIONARY.collection.itemsPersonalFilters,
-  })
-  @ValidateIf((_object, value: unknown) => !isUndefined(value))
-  @IsBoolean()
-  isPersonalFilteringEnabled?: boolean
 
   @ApiPropertyOptional({
     type: Boolean,

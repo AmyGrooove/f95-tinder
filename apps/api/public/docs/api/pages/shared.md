@@ -4,19 +4,18 @@
 
 ## Реализовано
 
-[`QUERY /users/:id/library`](../contracts/librarySpec.md#публичный-список-библиотеки) возвращает постраничный список по ID пользователя. В каждой карточке `itemId` содержит ID произведения. ID записи владельца (`userItemId`) и краткий прогресс доступны всем зрителям. В чужой библиотеке `viewer` содержит статус, оценку и признак избранного из актуальной записи зрителя с действующей сессией, если такая запись есть.
+[`QUERY /users/:userId/library/items`](../contracts/librarySpec.md#публичный-список-библиотеки) возвращает постраничный список по ID пользователя. В каждой карточке `itemId` содержит ID произведения. ID записи владельца (`owner.userItemId`) и краткий прогресс (`owner.progress`) доступны всем зрителям. В чужой библиотеке `viewer` содержит статус и оценку из актуальной записи зрителя с действующей сессией, если такая запись есть.
 
-Пять операций [UserItemController](../../../../src/endpoints/userItem/controllers/userItemController/core/userItem.controller.ts) вызывают [UserItemService](../../../../src/endpoints/userItem/services/userItemService/core/userItem.service.ts):
+Четыре операции [UserItemController](../../../../src/endpoints/userItem/controllers/userItemController/core/userItem.controller.ts) вызывают [UserItemService](../../../../src/endpoints/userItem/services/userItemService/core/userItem.service.ts):
 
-| Маршрут                                    | Покрываемое действие                                                     |
-| ------------------------------------------ | ------------------------------------------------------------------------ |
-| `POST /userItems`                          | Создать личную запись по `{ itemId, status }`. Допускаются `skipped` на 90 суток и бессрочный `blocked` |
-| `PATCH /userItems/:id`                     | Сохранить переданные статус, оценку, избранное и заметку одной операцией |
-| `DELETE /userItems/:id`                    | Удалить запись вместе с попытками и личными полями                       |
-| `POST /userItems/:id/attempts`             | Добавить попытку, в том числе повторный просмотр                         |
-| `PATCH /userItems/:id/attempts/:attemptId` | Изменить isCompleted, прогресс и даты попытки                            |
+| Маршрут                                        | Покрываемое действие                                                                        |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `PATCH /item/:itemId/user`                     | Создать запись или сохранить переданные статус, оценку, избранное и заметку одной операцией |
+| `DELETE /item/:itemId/user`                    | Удалить запись вместе с попытками и личными полями                                          |
+| `POST /item/:itemId/user/attempts`             | Добавить попытку, в том числе повторный просмотр                                            |
+| `PATCH /item/:itemId/user/attempts/:attemptId` | Изменить isCompleted, прогресс и даты попытки                                               |
 
-PATCH `/userItems/:id` принимает одно или несколько полей; пропущенные сохраняются. Оценка — целое число 1–10 или `null` для очистки; заметку также можно очистить через `null`.
+PATCH `/item/:itemId/user` принимает одно или несколько полей; пропущенные сохраняются. Оценка — целое число 1–10 или `null` для очистки; заметку также можно очистить через `null`.
 
 `:id` — ID UserItem, а не Item. Все пять изменяющих операций возвращают 204 без тела, включая создание и работу с попытками. Прогресс измеряется в минутах, процентах 0–100 или числе полностью просмотренных серий (episode только для сериальных типов). Доступ ограничен владельцем. Оценка, избранное и заметка требуют созданной записи; `POST` принимает статус явно. Planned и blocked сохраняют историю, но не допускают новых попыток; skipped требует пустых личных полей и истории. Подробности — в [контракте библиотеки](../contracts/librarySpec.md).
 
@@ -28,7 +27,7 @@ PATCH `/userItems/:id` принимает одно или несколько п�
 
 Для гостя личные действия требуют входа. Операция выполняется только после явного действия пользователя.
 
-Исключения хранятся в [UserItem](../../../../src/entities/userItem/schemas/userItem.schema.ts): skipped действует 90 дней, blocked бессрочный и может сохранять прежние данные. Просроченный skipped исключается из чтения до фоновой TTL-очистки. UserRecommendationState удалён из кода; показы не записываются. UserItemService обновляет ItemStats и связанные счётчики оценок SiteStats в одной транзакции с личной записью. Общая статистика доступна в [GET /items/:id](../requestFlows/catalog.md#item), история профиля читается через [маршрут профиля](../requestFlows/profile.md#profile-history).
+Исключения хранятся в [UserItem](../../../../src/entities/userItem/schemas/userItem.schema.ts): skipped действует 90 дней, blocked бессрочный и может сохранять прежние данные. Просроченный skipped исключается из чтения до фоновой TTL-очистки. UserRecommendationState удалён из кода; показы не записываются. UserItemService обновляет ItemStats и связанные счётчики оценок SiteStats в одной транзакции с личной записью. Общая статистика доступна в [GET /item/:itemId](../requestFlows/catalog.md#item), история профиля читается через [маршрут профиля](../requestFlows/profile.md#profile-history).
 
 ## Какие ID хранит клиент
 
@@ -39,4 +38,4 @@ PATCH `/userItems/:id` принимает одно или несколько п�
 | Collection      | Метаданные, состав и реакция на подборку                     |
 | Блок Collection | PATCH структуры и указание группы включения                  |
 
-После POST /userItems клиент может получить ID созданной записи и попыток через [GET /items/:id/user](../requestFlows/catalog.md#item-user), передав ID произведения.
+После PATCH /item/:itemId/user клиент может получить ID созданной записи и попыток из `viewer` ответа [GET /item/:itemId](../requestFlows/catalog.md#item), передав ID произведения.

@@ -38,8 +38,7 @@ describe("TagController", () => {
 
     const response = await queryTags({
       search: "Орбита",
-      groups: { allOf: [ETagGroup.GENRE] },
-      limit: 10,
+      groups: [{ allOf: [ETagGroup.GENRE] }],
     })
     expect(response.statusCode).toBe(200)
     expect(response.headers["accept-query"]).toBe("application/json")
@@ -47,7 +46,7 @@ describe("TagController", () => {
     expect(response.json()).toEqual({
       items: [
         {
-          id: id.toHexString(),
+          tagId: id.toHexString(),
           key: "genreOrbit",
           group: ETagGroup.GENRE,
           name: { ru: "Орбита", en: null },
@@ -59,7 +58,7 @@ describe("TagController", () => {
 
   it("отклоняет некорректный фильтр и запрос с постороннего Origin", async () => {
     expect(
-      (await queryTags({ groups: { allOf: ["invalid"] } })).statusCode,
+      (await queryTags({ groups: [{ allOf: ["invalid"] }] })).statusCode,
     ).toBe(400)
     expect((await queryTags({}, "https://foreign.example")).statusCode).toBe(
       403,

@@ -1,8 +1,7 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose"
 import { Types } from "mongoose"
 import { EUnit } from "@entities/shared/schemas/EUnit"
-import { isInt } from "@shared/functions/checks/isInt"
-import { isNonNegativeSafe } from "@shared/functions/checks/isNonNegativeSafe"
+import { isNonNegativeSafeInteger } from "@shared/functions/checks/isNonNegativeSafeInteger"
 import { isNil } from "@shared/functions/checks/isNil"
 import type { TCreateEntity } from "@infrastructure/database/types/TCreateEntity"
 
@@ -24,7 +23,7 @@ class ItemAttempt {
     default: null,
     min: 0,
     validate: (value: unknown) =>
-      isNil(value) || (isInt(value) && isNonNegativeSafe(value)),
+      isNil(value) || isNonNegativeSafeInteger(value),
   })
   progress: number | null
 

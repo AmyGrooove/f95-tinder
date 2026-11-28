@@ -1,34 +1,27 @@
 import { Injectable, NotFoundException } from "@nestjs/common"
 import type { Types } from "mongoose"
 
+import { mapLanguageText } from "@endpoints/shared/functions/mapLanguageText"
 import { mapMediaSources } from "@endpoints/shared/functions/mapMediaSources"
-import type { Item } from "@entities/item/schemas/item.schema"
+import { UserItemService } from "@endpoints/userItem/services/userItemService"
 import { ItemRepository } from "@entities/item/services/itemRepository"
 import { ItemRelationRepository } from "@entities/itemRelation/services/itemRelationRepository"
 import { calculateItemRatingScore } from "@entities/itemStats/functions/calculateItemRatingScore"
 import { ItemStatsRepository } from "@entities/itemStats/services/itemStatsRepository"
 import { RelationRepository } from "@entities/relation/services/relationRepository"
 import { EMediaType } from "@entities/shared/schemas/EMediaType"
-import type { LanguageText } from "@entities/shared/schemas/languageText.schema"
+import type { MediaSrc } from "@entities/shared/schemas/mediaSrc.schema"
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
 import { TagRepository } from "@entities/tag/services/tagRepository"
 import { TagItemRepository } from "@entities/tagItem/services/tagItemRepository"
 import { SiteRatingsStatsRepository } from "@entities/siteStats/services/siteRatingsStatsRepository"
 import { StorageService } from "@infrastructure/storage/services/storageService"
 import { isNil } from "@shared/functions/checks/isNil"
+import { isUndefined } from "@shared/functions/checks/isUndefined"
 
 import type { ItemResponseDto } from "../dto/item.response"
 
-const mapLanguageText = (text: LanguageText | null | undefined) => ({
-  ru: text?.ru ?? null,
-  en: text?.en ?? null,
-})
-
-const mapItemSummary = (item: Pick<Item, "_id" | "type" | "title">) => ({
-  itemId: item._id.toHexString(),
-  type: item.type,
-  title: mapLanguageText(item.title),
-})
+import { mapItemTitle } from "../functions/mapItemTitle"
 
 @Injectable()
 class ItemService {
@@ -41,13 +34,16 @@ class ItemService {
     private readonly itemStatsRepository: ItemStatsRepository,
     private readonly storageService: StorageService,
     private readonly siteRatingsStatsRepository: SiteRatingsStatsRepository,
+    private readonly userItemService: UserItemService,
   ) {}
 
-  async getById(id: Types.ObjectId): Promise<ItemResponseDto> {
+  async getById(
+    id: Types.ObjectId,
+    accessToken?: unknown,
+  ): Promise<ItemResponseDto> {
     const item = await this.itemRepository.read.findOne(
       { _id: id, deletedAt: null },
       {
-        _id: 1,
         type: 1,
         title: 1,
         description: 1,
@@ -66,46 +62,73 @@ class ItemService {
       throw new NotFoundException(DICTIONARY.item.notFound)
     }
 
-    const [tags, relations, stats] = await Promise.all([
+    const [tags, relations, summary, viewer] = await Promise.all([
       this.readTags(id),
       this.readRelations(id),
-      this.readStats(id),
+      this.readSummary(id),
+      isUndefined(accessToken)
+        ? undefined
+        : this.userItemService.readViewerEntry(accessToken, id),
     ])
     const { movie, series, game } = item
 
     return {
-      ...mapItemSummary(item),
-      media: mapMediaSources(item.media ?? [], this.storageService),
+      ...mapItemTitle(item),
+      media: this.mapMedia(item.media ?? []),
       description: mapLanguageText(item.description),
       aliases: item.aliases ?? [],
       tags,
       relations,
-      stats,
+      summary,
       releaseDate: item.releaseDate?.toISOString() ?? null,
       ageRestriction: item.ageRestriction ?? null,
-      movie: isNil(movie) ? null : { duration: movie.duration ?? null },
-      series: isNil(series)
-        ? null
-        : {
-            episodeCount: series.episodeCount ?? null,
-            releasedEpisodeCount: series.releasedEpisodeCount ?? null,
-            episodeDuration: series.episodeDuration ?? null,
-            lastReleasedEpisodeAt:
-              series.lastReleasedEpisodeAt?.toISOString() ?? null,
-            nextEpisodeAt: series.nextEpisodeAt?.toISOString() ?? null,
-          },
-      game: isNil(game)
-        ? null
-        : {
-            mainStoryDuration: game.mainStoryDuration ?? null,
-            fullCompletionDuration: game.fullCompletionDuration ?? null,
-          },
+      details: {
+        movie: isNil(movie) ? null : { duration: movie.duration ?? null },
+        series: isNil(series)
+          ? null
+          : {
+              episodeCount: series.episodeCount ?? null,
+              releasedEpisodeCount: series.releasedEpisodeCount ?? null,
+              episodeDuration: series.episodeDuration ?? null,
+              lastReleasedEpisodeAt:
+                series.lastReleasedEpisodeAt?.toISOString() ?? null,
+              nextEpisodeAt: series.nextEpisodeAt?.toISOString() ?? null,
+            },
+        game: isNil(game)
+          ? null
+          : {
+              mainStoryDuration: game.mainStoryDuration ?? null,
+              fullCompletionDuration: game.fullCompletionDuration ?? null,
+            },
+      },
+      ...(!isUndefined(viewer) && { viewer }),
     }
   }
 
-  private async readStats(
+  private mapMedia(sources: readonly MediaSrc[]): ItemResponseDto["media"] {
+    const media: ItemResponseDto["media"] = {
+      posterUrls: [],
+      screenshotUrls: [],
+      trailerUrls: [],
+    }
+    const urlsByType = {
+      [EMediaType.POSTER]: media.posterUrls,
+      [EMediaType.SCREENSHOT]: media.screenshotUrls,
+      [EMediaType.TRAILER]: media.trailerUrls,
+    }
+
+    for (const { src, type } of mapMediaSources(sources, this.storageService)) {
+      if (Object.hasOwn(urlsByType, type) && type !== EMediaType.AVATAR) {
+        urlsByType[type].push(src)
+      }
+    }
+
+    return media
+  }
+
+  private async readSummary(
     id: Types.ObjectId,
-  ): Promise<ItemResponseDto["stats"]> {
+  ): Promise<ItemResponseDto["summary"]> {
     const [stats, siteRatingAverage] = await Promise.all([
       this.itemStatsRepository.read.findOne(
         { item: id },
@@ -255,11 +278,10 @@ class ItemService {
 
       return [
         {
-          item: {
-            ...mapItemSummary(item),
-            posterUrl:
-              mapMediaSources(posters, this.storageService)[0]?.src ?? null,
-          },
+          itemId: item._id.toHexString(),
+          ...mapItemTitle(item),
+          posterUrl:
+            mapMediaSources(posters, this.storageService)[0]?.src ?? null,
           role: {
             roleId: role._id.toHexString(),
             key: role.key,

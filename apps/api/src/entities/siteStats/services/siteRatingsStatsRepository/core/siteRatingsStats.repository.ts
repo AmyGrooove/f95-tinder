@@ -4,7 +4,7 @@ import type { Model } from "mongoose"
 
 import { ESiteStatsKey } from "../../../schemas/ESiteStatsKey"
 import { SiteRatingsStats } from "../../../schemas/siteRatingsStats.schema"
-import { createSiteRatingsStatsUpdatePipeline } from "../functions/aggregationPipelines/createSiteRatingsStatsUpdatePipeline"
+import { createSiteRatingsStatsUpdatePipeline } from "../../../functions/aggregationPipelines/createSiteRatingsStatsUpdatePipeline"
 import type { IUpdateSiteRatingsStatsProps } from "../types/IUpdateSiteRatingsStatsProps"
 
 @Injectable()
@@ -29,7 +29,7 @@ class SiteRatingsStatsRepository {
     const metric = await this.model
       .findOneAndUpdate(
         { key: ESiteStatsKey.RATINGS },
-        createSiteRatingsStatsUpdatePipeline(sum, count),
+        createSiteRatingsStatsUpdatePipeline({ sum, count }),
         {
           session,
           upsert: true,

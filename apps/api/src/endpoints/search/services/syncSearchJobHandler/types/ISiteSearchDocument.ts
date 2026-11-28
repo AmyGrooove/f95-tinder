@@ -8,6 +8,8 @@ interface IItemSearchDocument {
   id: string
   type: EItemType
   title: LanguageText
+  sortTitle: Record<ELanguage, string>
+  updatedAt: number | null
   aliases: string[]
   description: LanguageText
   media: Omit<MediaSrc, "source">[]
@@ -40,9 +42,10 @@ interface ICollectionSearchDocument {
   description: LanguageText
   media: Omit<MediaSrc, "source">[]
   authorId: string | null
-  tagGroup: string
+  isSiteCollection: boolean
   updatedAt: number
   ratingAverage: number | null
+  ratingsCount: number
   hasRating: number
   sortTitle: Record<ELanguage, string>
 }

@@ -18,6 +18,7 @@ interface IItemSearchIndexEntry extends Pick<
   | "series"
   | "game"
   | "deletedAt"
+  | "updatedAt"
 > {
   searchTags: (Pick<Tag, "group" | "key"> & { tag: Types.ObjectId })[]
   rating: number | null

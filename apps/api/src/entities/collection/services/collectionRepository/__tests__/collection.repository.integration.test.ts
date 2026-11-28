@@ -99,12 +99,14 @@ describe("CollectionRepository", () => {
     ).resolves.toMatchObject({ author })
     await expect(repository.checkIsNotDeleted(id)).resolves.toBe(true)
     await expect(
-      repository.softDeleteByAuthor(id, new Types.ObjectId()),
+      repository.softDeleteByAuthor(id, new Types.ObjectId(), {}),
     ).resolves.toBeNull()
     await expect(
-      repository.softDeleteByAuthor(id, author),
+      repository.softDeleteByAuthor(id, author, {}),
     ).resolves.toMatchObject({ _id: id })
-    await expect(repository.softDeleteByAuthor(id, author)).resolves.toBeNull()
+    await expect(
+      repository.softDeleteByAuthor(id, author, {}),
+    ).resolves.toBeNull()
     await expect(repository.findNotDeletedById(id)).resolves.toBeNull()
     await expect(repository.findNotDeletedAuthorById(id)).resolves.toBeNull()
     await expect(repository.checkIsNotDeleted(id)).resolves.toBe(false)
@@ -178,21 +180,40 @@ describe("CollectionRepository", () => {
     await getTestDatabase()
       .connection.model(UserCollection.name)
       .collection.insertMany([
-        { user: new Types.ObjectId(), collectionId: rated._id, rating: 6 },
+        {
+          user: new Types.ObjectId(),
+          collectionId: rated._id,
+          rating: 6,
+          isFavorite: true,
+        },
         { user: new Types.ObjectId(), collectionId: rated._id, rating: null },
         { user: new Types.ObjectId(), collectionId: rated._id, rating: 10 },
         { user: new Types.ObjectId(), collectionId: deleted._id, rating: 9 },
       ])
 
-    await expect(repository.readRatingAveragesByIds([])).resolves.toEqual(
+    await expect(repository.readRatingSummariesByIds([])).resolves.toEqual(
       new Map(),
     )
     await expect(
-      repository.readRatingAveragesByIds([rated._id, unrated._id, deleted._id]),
+      repository.readRatingSummariesByIds([
+        rated._id,
+        unrated._id,
+        deleted._id,
+      ]),
     ).resolves.toEqual(
       new Map([
-        [rated._id.toHexString(), 8],
-        [unrated._id.toHexString(), null],
+        [
+          rated._id.toHexString(),
+          {
+            ratingAverage: (6 + 10 + 20 * 5.5) / 22,
+            ratingsCount: 2,
+            favoritesCount: 1,
+          },
+        ],
+        [
+          unrated._id.toHexString(),
+          { ratingAverage: null, ratingsCount: 0, favoritesCount: 0 },
+        ],
       ]),
     )
   })

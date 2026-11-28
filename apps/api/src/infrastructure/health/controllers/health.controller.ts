@@ -1,5 +1,4 @@
 import { Controller, Get } from "@nestjs/common"
-import { ApiTags } from "@nestjs/swagger"
 import { HealthCheck } from "@nestjs/terminus"
 
 import { HealthService } from "../services/healthService"
@@ -24,15 +23,15 @@ const healthDetails = Object.fromEntries(
   Object.values(HEALTH_CHECK_KEYS).map((key) => [key, { status: "up" }]),
 )
 
-@ApiTags(SWAGGER_DICTIONARY.health.tag)
 @Controller("health")
 class HealthController {
   constructor(private readonly healthService: HealthService) {}
 
-  @Get()
+  @Get("ready")
   @HealthCheck({ noCache: true, swaggerDocumentation: false })
   @ApiEndpoint({
     operationId: "HealthController_getHealth",
+    tags: [SWAGGER_DICTIONARY.health.tag],
     summary: SWAGGER_DICTIONARY.health.getHealth.summary,
     description: SWAGGER_DICTIONARY.health.getHealth.operationDescription,
     response: {
@@ -58,7 +57,7 @@ class HealthController {
       },
       examples: {
         ready: {
-          summary: "Все зависимости доступны",
+          summary: "Пример ответа",
           value: { status: "ok", error: {}, details: healthDetails },
         },
       },
@@ -69,11 +68,11 @@ class HealthController {
         description: SWAGGER_DICTIONARY.health.getHealth.unavailable,
         headers: readinessHeaders,
         examples: {
-          unavailable: createSwaggerErrorExample(
-            503,
-            "Отказ проверки готовности",
-            "Service Unavailable Exception",
-          ),
+          unavailable: createSwaggerErrorExample({
+            status: 503,
+            summary: "Отказ проверки готовности",
+            message: "Service Unavailable Exception",
+          }),
         },
       },
       { status: 429, description: SWAGGER_DICTIONARY.rateLimitExceeded },
@@ -86,6 +85,7 @@ class HealthController {
   @Get("live")
   @ApiEndpoint({
     operationId: "HealthController_getLiveness",
+    tags: [SWAGGER_DICTIONARY.health.tag],
     summary: SWAGGER_DICTIONARY.health.getLiveness.summary,
     description: SWAGGER_DICTIONARY.health.getLiveness.operationDescription,
     response: {
@@ -98,7 +98,7 @@ class HealthController {
       },
       examples: {
         alive: {
-          summary: "Процесс отвечает по HTTP",
+          summary: "Пример ответа",
           value: { status: "ok" },
         },
       },

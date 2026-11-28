@@ -9,7 +9,7 @@ import {
   Req,
   UseGuards,
 } from "@nestjs/common"
-import { ApiBody, ApiConsumes, ApiCookieAuth, ApiTags } from "@nestjs/swagger"
+import { ApiBody, ApiConsumes, ApiCookieAuth } from "@nestjs/swagger"
 
 import {
   AccountAvatarResponseDto,
@@ -28,7 +28,6 @@ import type { IStorageUploadResult } from "@infrastructure/storage/services/stor
 import { AccountAvatarGuard } from "../guards/accountAvatar.guard"
 import type { IAccountAvatarRequest } from "../types/IAccountAvatarRequest"
 
-@ApiTags(SWAGGER_DICTIONARY.tags.account)
 @ApiCookieAuth("accessCookie")
 @UseGuards(AccountAvatarGuard)
 @Controller("account/avatar")
@@ -52,9 +51,16 @@ class AccountAvatarController {
       required: ["avatar"],
       properties: { avatar: { type: "string", format: "binary" } },
     },
+    examples: {
+      avatar: {
+        summary: "Пример запроса",
+        value: { avatar: "avatar.webp" },
+      },
+    },
   })
   @ApiEndpoint({
     operationId: "AccountAvatarController_replace",
+    tags: [SWAGGER_DICTIONARY.tags.settingsProfile],
     summary: SWAGGER_DICTIONARY.account.avatar.replace,
     description: SWAGGER_DICTIONARY.account.avatar.replaceDescription,
     response: {
@@ -64,7 +70,7 @@ class AccountAvatarController {
       headers: SWAGGER_RESPONSE_HEADERS.noStore,
       examples: {
         replaced: {
-          summary: "Сохранённый аватар",
+          summary: "Пример ответа",
           value: { avatarUrl: "https://cdn.example.com/avatars/example.webp" },
         },
       },
@@ -99,6 +105,7 @@ class AccountAvatarController {
   @Header("Cache-Control", "no-store")
   @ApiEndpoint({
     operationId: "AccountAvatarController_remove",
+    tags: [SWAGGER_DICTIONARY.tags.settingsProfile],
     summary: SWAGGER_DICTIONARY.account.avatar.remove,
     description: SWAGGER_DICTIONARY.account.avatar.removeDescription,
     response: {

@@ -7,7 +7,7 @@ import {
   Patch,
   Post,
 } from "@nestjs/common"
-import { ApiConsumes, ApiCookieAuth, ApiTags } from "@nestjs/swagger"
+import { ApiBody, ApiConsumes, ApiCookieAuth } from "@nestjs/swagger"
 import { Throttle } from "@nestjs/throttler"
 
 import {
@@ -23,8 +23,7 @@ import {
   ConfirmSetupBodyDto,
 } from "@endpoints/account/services/accountSetupService"
 
-@ApiTags(SWAGGER_DICTIONARY.tags.accountSetup)
-@Controller("account/credentials")
+@Controller("account/credentialSetup")
 class AccountSetupController {
   constructor(private readonly accountSetupService: AccountSetupService) {}
 
@@ -34,8 +33,18 @@ class AccountSetupController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiCookieAuth("accessCookie")
   @ApiConsumes("application/json", "application/x-www-form-urlencoded")
+  @ApiBody({
+    type: ConfirmSetupBodyDto,
+    examples: {
+      confirm: {
+        summary: "Пример запроса",
+        value: { code: "042731" },
+      },
+    },
+  })
   @ApiEndpoint({
     operationId: "AccountController_confirmSetup",
+    tags: [SWAGGER_DICTIONARY.tags.settingsSecurity],
     summary: SWAGGER_DICTIONARY.account.confirmSetup.summary,
     description: SWAGGER_DICTIONARY.account.confirmSetup.description,
     response: {
@@ -75,8 +84,22 @@ class AccountSetupController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiCookieAuth("accessCookie")
   @ApiConsumes("application/json", "application/x-www-form-urlencoded")
+  @ApiBody({
+    type: SetupBodyDto,
+    examples: {
+      setup: {
+        summary: "Пример запроса",
+        value: {
+          email: "anna@example.com",
+          password: "ExamplePassword42!",
+          accessCode: "0123456789abcdef0123456789abcdef",
+        },
+      },
+    },
+  })
   @ApiEndpoint({
     operationId: "AccountController_requestSetup",
+    tags: [SWAGGER_DICTIONARY.tags.settingsSecurity],
     summary: SWAGGER_DICTIONARY.account.requestSetup.summary,
     description: SWAGGER_DICTIONARY.account.requestSetup.description,
     response: {

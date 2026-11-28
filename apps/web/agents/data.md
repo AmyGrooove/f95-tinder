@@ -5,7 +5,7 @@
 Reuse [fetchData](../src/shared/functions/api/fetchData/index.ts) for the existing JSON transport contract; its [implementation](../src/shared/functions/api/fetchData/core/fetchData.ts) accepts [IFetchDataProps](../src/shared/functions/api/fetchData/types/IFetchDataProps.ts): `path`, optional `body`, `method`, `query` and `signal`.
 
 - Defaults to GET. Supported method literals are DELETE, GET, PATCH and POST; custom `QUERY` is not currently part of this interface.
-- Joins `ENV.API_URL` and `path`, removing trailing slashes from the base URL and adding a leading slash to the path when needed. Pass the actual route as `path`, such as `/facts/<id>` for an unversioned fact read or `/v1/...` for a versioned route. Missing or empty API_URL throws an ordinary Error before fetching.
+- Joins `ENV.API_URL` and `path`, removing trailing slashes from the base URL and adding a leading slash to the path when needed. Pass the actual route as `path`, such as `/facts/random` for an unversioned random fact request or `/v1/...` for a versioned route. Missing or empty API_URL throws an ordinary Error before fetching.
 - Omits null/undefined query values, joins array values with commas and serializes other values through `URLSearchParams`.
 - JSON-serializes non-null bodies and sets Content-Type only for those bodies. Passes the AbortSignal through to fetch.
 - Returns `undefined` for status 204; otherwise returns parsed JSON as the requested generic response type. The generic is not runtime response validation.
@@ -17,7 +17,7 @@ Reuse [fetchData](../src/shared/functions/api/fetchData/index.ts) for the existi
 
 Non-OK HTTP responses throw [ApiError](../src/shared/static/ApiError/index.ts), whose [class](../src/shared/static/ApiError/core/ApiError.ts) retains `code`, `details`, `status` and Error's `message`.
 
-The helper accepts an error body only when its code belongs to [ERROR_CODES](../src/shared/static/ApiError/static/ERROR_CODES.ts), message is a string, and details is null or an object. Invalid or unreadable error bodies fall back to `INTERNAL_ERROR`, null details and `Network error: <status>`. Fetch failures themselves are not converted into ApiError.
+The helper reads the API error from the `error` envelope and also accepts a flat error body. It accepts either shape only when its code belongs to [ERROR_CODES](../src/shared/static/ApiError/static/ERROR_CODES.ts), message is a string, and details is null or an object. Invalid or unreadable error bodies fall back to `INTERNAL_ERROR`, null details and `Network error: <status>`. Fetch failures themselves are not converted into ApiError.
 
 ## Query cache
 

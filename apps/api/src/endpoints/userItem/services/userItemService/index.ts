@@ -1,7 +1,6 @@
 export { UserItemService } from "./core/userItem.service"
 export { UserItemResponseDto } from "./dto/userItem.response"
-export { ItemUserResponseDto } from "./dto/itemUser.response"
-export { CreateUserItemBodyDto } from "./dto/createUserItem.body"
+export { ItemUserEntryResponseDto } from "./dto/itemUser.response"
 export { UpdateUserItemBodyDto } from "./dto/updateUserItem.body"
 export { CreateAttemptBodyDto } from "./dto/createAttempt.body"
 export { UpdateAttemptBodyDto } from "./dto/updateAttempt.body"

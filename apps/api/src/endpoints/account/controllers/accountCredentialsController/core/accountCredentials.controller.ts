@@ -7,7 +7,7 @@ import {
   Patch,
   Res,
 } from "@nestjs/common"
-import { ApiConsumes, ApiCookieAuth, ApiTags } from "@nestjs/swagger"
+import { ApiBody, ApiConsumes, ApiCookieAuth } from "@nestjs/swagger"
 import { Throttle } from "@nestjs/throttler"
 
 import {
@@ -29,7 +29,6 @@ import {
   LoginCodeResponseDto,
 } from "@endpoints/auth/services/authService"
 
-@ApiTags(SWAGGER_DICTIONARY.tags.accountCredentials)
 @Controller()
 class AccountCredentialsController {
   constructor(
@@ -44,8 +43,21 @@ class AccountCredentialsController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiCookieAuth("accessCookie")
   @ApiConsumes("application/json", "application/x-www-form-urlencoded")
+  @ApiBody({
+    type: PasswordBodyDto,
+    examples: {
+      change: {
+        summary: "Пример запроса",
+        value: {
+          currentPassword: "ExamplePassword42!",
+          newPassword: "DifferentPassword57!",
+        },
+      },
+    },
+  })
   @ApiEndpoint({
     operationId: "AccountController_updatePassword",
+    tags: [SWAGGER_DICTIONARY.tags.settingsSecurity],
     summary: SWAGGER_DICTIONARY.account.updatePassword.summary,
     description: SWAGGER_DICTIONARY.account.updatePassword.description,
     response: {
@@ -88,14 +100,24 @@ class AccountCredentialsController {
     this.securityCookieService.setAuthCookies(reply, tokens)
   }
 
-  @Patch("auth/login/code")
+  @Patch("account/accessCode")
   @HttpCode(200)
   @Header("Cache-Control", "no-store")
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiCookieAuth("accessCookie")
   @ApiConsumes("application/json", "application/x-www-form-urlencoded")
+  @ApiBody({
+    type: LoginCodeBodyDto,
+    examples: {
+      reissue: {
+        summary: "Пример запроса",
+        value: { accessCode: "0123456789abcdef0123456789abcdef" },
+      },
+    },
+  })
   @ApiEndpoint({
     operationId: "AuthController_reissueCode",
+    tags: [SWAGGER_DICTIONARY.tags.settingsSecurity],
     summary: SWAGGER_DICTIONARY.auth.reissueCode.summary,
     description: SWAGGER_DICTIONARY.auth.reissueCode.description,
     response: {
@@ -107,6 +129,12 @@ class AccountCredentialsController {
         "Set-Cookie": {
           description: SWAGGER_DICTIONARY.common.authCookies,
           schema: { type: "string" },
+        },
+      },
+      examples: {
+        reissued: {
+          summary: "Пример ответа",
+          value: { accessCode: "fedcba9876543210fedcba9876543210" },
         },
       },
     },

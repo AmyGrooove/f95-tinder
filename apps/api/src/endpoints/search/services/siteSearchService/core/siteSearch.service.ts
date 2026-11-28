@@ -17,9 +17,9 @@ import { EMediaType } from "@entities/shared/schemas/EMediaType"
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
 import { SiteRatingsStatsRepository } from "@entities/siteStats/services/siteRatingsStatsRepository"
 import { UserRepository } from "@entities/user/services/userRepository"
-import { UserCollectionRepository } from "@entities/userCollection/services/userCollectionRepository"
 import { UserItemRepository } from "@entities/userItem/services/userItemRepository"
 import { COLLECTION_TYPES } from "@entities/collection/schemas/ECollectionType"
+import { checkIsSiteCollection } from "@entities/collection/functions/checkIsSiteCollection"
 import { AuthService } from "@endpoints/auth/services/authService"
 import { mapMediaSources } from "@endpoints/shared/functions/mapMediaSources"
 import { resolveMediaUrl } from "@endpoints/shared/functions/resolveMediaUrl"
@@ -45,9 +45,15 @@ import type { SearchBodyDto } from "../dto/search.body"
 import type { SearchResponseDto } from "../dto/search.response"
 import { ESort } from "@entities/shared/types/ESort"
 import { ESearchGroup } from "../types/ESearchGroup"
+import { SEARCH_SORT_GROUPS } from "../static/SEARCH_SORT_GROUPS"
 import type { IReadSearchGroupPageProps } from "../types/IReadSearchGroupPageProps"
 import type { ISearchGroupOptions } from "../types/ISearchGroupOptions"
 import type { ISearchGroupProps } from "../types/ISearchGroupProps"
+
+type TCollectionRating = Pick<
+  SearchResponseDto["collections"][number]["summary"],
+  "ratingAverage" | "ratingsCount"
+>
 
 @Injectable()
 class SiteSearchService {
@@ -60,7 +66,6 @@ class SiteSearchService {
     private readonly cursorService: CursorService,
     private readonly authService: AuthService,
     private readonly userItemRepository: UserItemRepository,
-    private readonly userCollectionRepository: UserCollectionRepository,
     private readonly itemStatsRepository: ItemStatsRepository,
     private readonly storageService: StorageService,
     private readonly siteRatingsStatsRepository: SiteRatingsStatsRepository,
@@ -70,15 +75,16 @@ class SiteSearchService {
     body: SearchBodyDto,
     accessToken?: unknown,
   ): Promise<SearchResponseDto> {
-    const limit = body.limit ?? 20
+    const limit = 10
     const selected = this.selectGroups(body)
+    const { sort, direction } = body.sorting ?? {}
     const isLatestRelease =
       selected.includes(ESearchGroup.ITEMS) &&
-      body.items?.sort === ESort.LATEST_RELEASE_DATE
+      sort === ESort.LATEST_RELEASE_DATE
 
     if (
-      body.items?.sort === ESort.LATEST_RELEASE_DATE &&
-      body.items.direction === ESortDirection.ASC
+      sort === ESort.LATEST_RELEASE_DATE &&
+      direction === ESortDirection.ASC
     ) {
       throw new BadRequestException(
         DICTIONARY.search.invalidLatestReleaseDirection,
@@ -93,8 +99,7 @@ class SiteSearchService {
         : await this.authenticateViewer(accessToken)
 
       const isItemCandidatePage =
-        isLatestRelease ||
-        (isUndefined(body.search) && body.items?.sort === ESort.RATING)
+        isLatestRelease || (isUndefined(body.search) && sort === ESort.RATING)
       const scope = [
         "search",
         body.search ?? null,
@@ -212,7 +217,10 @@ class SiteSearchService {
 
       const [itemCards, collectionCards] = await Promise.all([
         this.enrichItemCards(items.cards, viewerId),
-        this.enrichCollectionCards(collections.cards),
+        this.enrichCollectionCards(
+          collections.cards,
+          sort === ESort.RATING ? collections.indexedSummaries : undefined,
+        ),
       ])
 
       return {
@@ -233,12 +241,14 @@ class SiteSearchService {
   }
 
   private selectGroups(props: SearchBodyDto) {
-    const entities = props.items?.entities
+    const { entities, sorting } = props
+    const supported = SEARCH_SORT_GROUPS[sorting?.sort ?? ESort.RELEVANCE]
 
     const included = [...(entities?.allOf ?? []), ...(entities?.anyOf ?? [])]
 
     return Object.values(ESearchGroup).filter(
       (group) =>
+        supported.includes(group) &&
         (included.length === 0 || included.includes(group)) &&
         !(entities?.noneOf ?? []).includes(group),
     )
@@ -262,110 +272,99 @@ class SiteSearchService {
   private prepareGroups(
     body: SearchBodyDto,
   ): Record<ESearchGroup, ISearchGroupOptions> {
-    const { items, collections, users } = body
-    const itemSort = items?.sort ?? ESort.RELEVANCE
-    const itemDirection = items?.direction ?? ESortDirection.DESC
-    const collectionSort = collections?.sort ?? ESort.RELEVANCE
-    const collectionDirection =
-      collections?.direction ??
-      (collectionSort === ESort.TITLE
+    const { items, collections, sorting } = body
+    const sort = sorting?.sort ?? ESort.RELEVANCE
+    const direction =
+      sorting?.direction ??
+      (sort === ESort.TITLE || sort === ESort.DISPLAY_NAME
         ? ESortDirection.ASC
         : ESortDirection.DESC)
-    const userSort = users?.sort ?? ESort.RELEVANCE
-    const userDirection =
-      users?.direction ??
-      (userSort === ESort.DISPLAY_NAME
-        ? ESortDirection.ASC
-        : ESortDirection.DESC)
+    const isAscendingRelevance =
+      sort === ESort.RELEVANCE && direction === ESortDirection.ASC
     const collectionTypes = collections?.collectionTypes
+    const isLatestRelease = sort === ESort.LATEST_RELEASE_DATE
+    const types = Object.values(EItemType).filter(
+      (type) =>
+        (!isLatestRelease || type !== EItemType.GAME) &&
+        (items?.types?.allOf ?? []).every((value) => value === type) &&
+        (items?.types?.anyOf?.includes(type) ?? true) &&
+        !(items?.types?.noneOf ?? []).includes(type),
+    )
+    const sharedSorts: Partial<Record<ESort, string[]>> = {
+      [ESort.TITLE]: [
+        `sortTitle.${sorting?.language ?? ELanguage.RUSSIAN}:${direction}`,
+        "id:asc",
+      ],
+      [ESort.UPDATED_AT]: [`updatedAt:${direction}`, "id:asc"],
+    }
+    const itemSorts = {
+      ...sharedSorts,
+      [ESort.LATEST_RELEASE_DATE]: ["latestReleaseDate:desc", "id:asc"],
+      [ESort.RELEASE_DATE]: [
+        "hasReleaseDate:desc",
+        `releaseDate:${direction}`,
+        "id:asc",
+      ],
+      [ESort.RATING]: [
+        "hasRating:desc",
+        `ratingScore:${direction}`,
+        "ratingsCount:desc",
+        "id:asc",
+      ],
+    }
+    const collectionSorts = {
+      ...sharedSorts,
+      [ESort.RATING]: [
+        "hasRating:desc",
+        `ratingAverage:${direction}`,
+        "id:asc",
+      ],
+    }
 
     return {
       items: {
-        filter: this.createItemFilters(body.items),
-        ...(itemSort === ESort.LATEST_RELEASE_DATE
-          ? {
-              isImpossible:
-                body.items?.types?.every((type) => type === EItemType.GAME) ??
-                false,
-            }
-          : {}),
-        isAscendingRelevance:
-          itemSort === ESort.RELEVANCE && itemDirection === ESortDirection.ASC,
-        sort:
-          itemSort === ESort.LATEST_RELEASE_DATE
-            ? ["latestReleaseDate:desc", "id:asc"]
-            : itemSort === ESort.RELEASE_DATE
-              ? [
-                  "hasReleaseDate:desc",
-                  `releaseDate:${itemDirection}`,
-                  "id:asc",
-                ]
-              : itemSort === ESort.RATING
-                ? [
-                    "hasRating:desc",
-                    `ratingScore:${itemDirection}`,
-                    "ratingsCount:desc",
-                    "id:asc",
-                  ]
-                : undefined,
+        filter: this.createItemFilters(items, types, isLatestRelease),
+        isImpossible: types.length === 0,
+        isAscendingRelevance,
+        sort: itemSorts[sort],
       },
       collections: {
-        isImpossible:
-          (collectionTypes?.allOf?.length ?? 0) > 1 ||
-          (collections?.tagGroups?.allOf?.length ?? 0) > 1,
+        isImpossible: (collectionTypes?.allOf?.length ?? 0) > 1,
+        isReadingIndexedCollectionRatings: sort === ESort.RATING,
         filter: [
           ...this.createValueFilters("type", collectionTypes),
-          ...this.createValueFilters("tagGroup", collections?.tagGroups),
-          ...(collections?.source === "site" ? ["authorId IS NULL"] : []),
-          ...(collections?.source === "user" ? ["authorId IS NOT NULL"] : []),
+          ...(collections?.source === "site"
+            ? ["isSiteCollection = true"]
+            : []),
+          ...(collections?.source === "user"
+            ? ["isSiteCollection = false"]
+            : []),
         ],
-        isAscendingRelevance:
-          collectionSort === ESort.RELEVANCE &&
-          collectionDirection === ESortDirection.ASC,
-        sort:
-          collectionSort === ESort.TITLE
-            ? [
-                `sortTitle.${collections?.language ?? ELanguage.RUSSIAN}:${collectionDirection}`,
-                "id:asc",
-              ]
-            : collectionSort === ESort.UPDATED_AT
-              ? [`updatedAt:${collectionDirection}`, "id:asc"]
-              : collectionSort === ESort.RATING
-                ? [
-                    "hasRating:desc",
-                    `ratingAverage:${collectionDirection}`,
-                    "id:asc",
-                  ]
-                : undefined,
+        isAscendingRelevance,
+        sort: collectionSorts[sort],
       },
       users: {
         filter: [],
-        isAscendingRelevance:
-          userSort === ESort.RELEVANCE && userDirection === ESortDirection.ASC,
+        isAscendingRelevance,
         sort:
-          userSort === ESort.DISPLAY_NAME
-            ? [`sortDisplayName:${userDirection}`, "id:asc"]
+          sort === ESort.DISPLAY_NAME
+            ? [`sortDisplayName:${direction}`, "id:asc"]
             : undefined,
       },
     }
   }
 
-  private createItemFilters(items: SearchBodyDto["items"]) {
-    const isLatestRelease = items?.sort === ESort.LATEST_RELEASE_DATE
-    const types = isLatestRelease
-      ? (items.types ?? Object.values(EItemType)).filter(
-          (type) => type !== EItemType.GAME,
-        )
-      : items?.types
-
-    const tagFilters = (items?.tags ?? []).flatMap((group) =>
-      this.createValueFilters("tagIds", group),
-    )
-
+  private createItemFilters(
+    items: SearchBodyDto["items"],
+    types: EItemType[],
+    isLatestRelease: boolean,
+  ) {
     return [
-      ...(isNil(types) ? [] : [`type IN ${JSON.stringify([...types].sort())}`]),
+      ...(types.length === Object.values(EItemType).length
+        ? []
+        : [`type IN ${JSON.stringify(types.sort())}`]),
       ...(isLatestRelease ? ["latestReleaseDate IS NOT NULL"] : []),
-      ...[...new Set(tagFilters)].sort(),
+      ...this.createValueFilters("tagIds", items?.tags).sort(),
       ...this.createRangeFilters("rating", items?.rating),
     ]
   }
@@ -419,10 +418,12 @@ class SiteSearchService {
 
   private async readGroupPage<TCard extends { id: string }>(
     page: IReadSearchGroupPageProps<TCard>,
-  ): Promise<{ cards: TCard[]; nextOffset: number | null }> {
+  ) {
     const { body, group, offset, props, isCandidatePage, limit, load } = page
+    const indexedSummaries = new Map<string, TCollectionRating>()
+
     if (isNil(offset) || props.isImpossible === true) {
-      return { cards: [], nextOffset: null }
+      return { cards: [], nextOffset: null, indexedSummaries }
     }
 
     const size = isCandidatePage ? SEARCH_SETTINGS.candidatePageSize : limit
@@ -430,7 +431,16 @@ class SiteSearchService {
       { body, group, offset, props },
       Math.min(size + 1, SEARCH_SETTINGS.maxTotalHits - offset),
     )
-    const ids = hits.slice(0, size).map((hit) => hit.id)
+    const ids = hits.slice(0, size).map((hit) => {
+      if (props.isReadingIndexedCollectionRatings === true) {
+        indexedSummaries.set(hit.id, {
+          ratingAverage: hit.ratingAverage ?? null,
+          ratingsCount: hit.ratingsCount ?? 0,
+        })
+      }
+
+      return hit.id
+    })
     const cards = await load(ids)
     const visible = cards.slice(0, limit)
     const consumed =
@@ -441,28 +451,33 @@ class SiteSearchService {
     return {
       cards: visible,
       nextOffset: consumed < hits.length ? offset + consumed : null,
+      indexedSummaries,
     }
   }
 
-  private async searchGroup(props: ISearchGroupProps, limit: number) {
+  private async searchGroup(
+    props: ISearchGroupProps,
+    limit: number,
+  ): Promise<(ISearchDocument & Partial<TCollectionRating>)[]> {
     const { body, group, offset, props: options } = props
 
     const index = SEARCH_SETTINGS.indexes[group]
     const query = body.search ?? ""
 
     if (!options.isAscendingRelevance) {
-      const result = await this.searchService.search<ISearchDocument>(
-        index,
-        query,
-        {
-          filter: options.filter,
-          sort: options.sort,
-          offset,
-          limit,
-          attributesToRetrieve: ["id"],
-          matchingStrategy: "last",
-        },
-      )
+      const result = await this.searchService.search<
+        ISearchDocument & Partial<TCollectionRating>
+      >(index, query, {
+        filter: options.filter,
+        sort: options.sort,
+        offset,
+        limit,
+        attributesToRetrieve:
+          options.isReadingIndexedCollectionRatings === true
+            ? ["id", "ratingAverage", "ratingsCount"]
+            : ["id"],
+        matchingStrategy: "last",
+      })
 
       return result.hits
     }
@@ -534,9 +549,9 @@ class SiteSearchService {
       this.siteRatingsStatsRepository.readAverage(),
     ])
     const viewerByItemId = new Map(
-      viewerEntries.map(({ item, status, rating, isFavorite }) => [
+      viewerEntries.map(({ item, status, rating }) => [
         item.toHexString(),
-        { status, rating: rating ?? null, isFavorite: isFavorite ?? false },
+        { status, rating: rating ?? null },
       ]),
     )
     const statsByItemId = new Map(
@@ -549,7 +564,7 @@ class SiteSearchService {
       return {
         itemId: id,
         ...card,
-        rating: calculateItemRatingScore({
+        ratingAverage: calculateItemRatingScore({
           ratingAverage: itemStats?.ratingAverage ?? null,
           ratingsCount: itemStats?.ratingsCount ?? 0,
           siteRatingAverage,
@@ -593,6 +608,7 @@ class SiteSearchService {
 
   private async enrichCollectionCards(
     cards: Awaited<ReturnType<SiteSearchService["loadCollections"]>>,
+    indexedSummaries?: ReadonlyMap<string, TCollectionRating>,
   ): Promise<SearchResponseDto["collections"]> {
     if (cards.length === 0) {
       return []
@@ -613,10 +629,11 @@ class SiteSearchService {
         ? []
         : this.userRepository.read.findMany(
             { _id: { $in: authorIds } },
-            { _id: 1, avatar: 1, displayName: 1 },
+            { _id: 1, avatar: 1, displayName: 1, username: 1 },
           ),
       this.collectionRepository.readAvailableItemCountsByIds(collectionIds),
-      this.collectionRepository.readRatingAveragesByIds(collectionIds),
+      indexedSummaries ??
+        this.collectionRepository.readRatingSummariesByIds(collectionIds),
     ])
     const authorsById = new Map(
       authors.map((author) => [String(author._id), author]),
@@ -633,6 +650,7 @@ class SiteSearchService {
       const { id, authorId, ...card } = entry
 
       const author = authorsById.get(String(authorId))
+      const rating = ratings.get(id)
 
       return {
         collectionId: id,
@@ -641,13 +659,17 @@ class SiteSearchService {
           ? null
           : {
               userId: String(author._id),
+              username: author.username,
               avatarUrl:
                 resolveMediaUrl(author.avatar, this.storageService) ?? null,
               displayName: author.displayName,
             },
-        isSiteCollection: isNil(authorId),
-        itemCount: countsById.get(id) ?? 0,
-        ratingAverage: ratings.get(id) ?? null,
+        isSiteCollection: checkIsSiteCollection(authorId),
+        summary: {
+          itemCount: countsById.get(id) ?? 0,
+          ratingAverage: rating?.ratingAverage ?? null,
+          ratingsCount: rating?.ratingsCount ?? 0,
+        },
       }
     })
   }

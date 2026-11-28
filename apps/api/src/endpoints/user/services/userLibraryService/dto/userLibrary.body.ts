@@ -1,30 +1,48 @@
+import { ApiPropertyOptional, PickType } from "@nestjs/swagger"
+import { Type } from "class-transformer"
 import {
-  ApiPropertyOptional,
-  IntersectionType,
-  PickType,
-} from "@nestjs/swagger"
-import { IsBoolean, Matches, MaxLength, ValidateIf } from "class-validator"
+  IsBoolean,
+  IsObject,
+  Matches,
+  MaxLength,
+  ValidateIf,
+  ValidateNested,
+} from "class-validator"
 
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
+import { EItemType } from "@entities/item/schemas/EItemType"
+import { ValueFilterProperty } from "@entities/shared/decorators/ValueFilterProperty"
 import {
   MAX_CURSOR_LENGTH,
   QueryFieldsDto,
 } from "@entities/shared/dto/query/queryFields.dto"
 import { createSortDto } from "@entities/shared/functions/createSortDto"
 import { ESort } from "@entities/shared/types/ESort"
-import { LIBRARY_SORTS } from "@entities/userItem/static/LIBRARY_SORTS"
+import type { ValueFilter } from "@entities/shared/types/ValueFilter"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
 
-class UserLibraryBodyDto extends IntersectionType(
-  PickType(QueryFieldsDto, ["types", "statuses", "search", "limit", "cursor"]),
-  createSortDto(LIBRARY_SORTS.filter((sort) => sort !== ESort.CREATED_AT)),
-) {
-  @ApiPropertyOptional({ default: 20 })
-  declare limit?: QueryFieldsDto["limit"]
+const { body } = SWAGGER_DICTIONARY.user.library
+
+class UserLibrarySortingDto extends createSortDto([
+  ESort.UPDATED_AT,
+  ESort.TITLE,
+  ESort.RATING,
+]) {}
+
+class UserLibraryBodyDto extends PickType(QueryFieldsDto, [
+  "statuses",
+  "search",
+  "cursor",
+]) {
+  @ValueFilterProperty({
+    values: Object.values(EItemType),
+    description: body.types,
+  })
+  types?: ValueFilter<EItemType>
 
   @ApiPropertyOptional({
     pattern: "^[A-Za-z0-9_-]+$",
-    description: SWAGGER_DICTIONARY.user.library.body.cursor,
+    description: body.cursor,
   })
   @MaxLength(MAX_CURSOR_LENGTH)
   @Matches(/^[A-Za-z0-9_-]+$/)
@@ -32,19 +50,21 @@ class UserLibraryBodyDto extends IntersectionType(
 
   @ApiPropertyOptional({
     type: Boolean,
-    description: SWAGGER_DICTIONARY.user.library.body.isFavorite,
+    description: body.isFavorite,
   })
   @ValidateIf((_object, value: unknown) => !isUndefined(value))
   @IsBoolean()
   isFavorite?: boolean
 
   @ApiPropertyOptional({
-    type: Boolean,
-    description: SWAGGER_DICTIONARY.user.library.body.isUnrated,
+    type: UserLibrarySortingDto,
+    description: body.sorting,
   })
   @ValidateIf((_object, value: unknown) => !isUndefined(value))
-  @IsBoolean()
-  isUnrated?: boolean
+  @IsObject()
+  @Type(() => UserLibrarySortingDto)
+  @ValidateNested()
+  sorting?: UserLibrarySortingDto
 }
 
 export { UserLibraryBodyDto }

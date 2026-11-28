@@ -11,7 +11,7 @@ import type {
 import type { FastifyRequest } from "fastify"
 
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
-import { isArray } from "@shared/functions/checks/isArray"
+import { isRecord } from "@shared/functions/checks/isRecord"
 import { isObject } from "@shared/functions/checks/isObject"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
 
@@ -32,7 +32,7 @@ class UserLibraryRequestInterceptor implements NestInterceptor {
       )
     }
 
-    if (!isObject(body) || isArray(body)) {
+    if (!isRecord(body)) {
       throw new BadRequestException(DICTIONARY.user.library.bodyRequired)
     }
 

@@ -44,7 +44,7 @@ flowchart TD
 
 <a id="login"></a>
 
-## POST /auth/login
+## POST /auth/login/password
 
 Вход по логину и паролю после настройки аккаунта, без текущей авторизации. Пример: `{"username":"quietfox042","password":"Example-pass-123"}` → `204` без тела и обе auth-cookies.
 
@@ -52,7 +52,7 @@ flowchart TD
 flowchart TD
     accTitle: Вход по паролю
     accDescr: Проверяется пароль пользователя, создаётся новая сессия и возвращаются cookies без завершения других сессий.
-    A(["POST /auth/login"]):::http --> B["Проверить DTO и нормализовать логин"]:::action
+    A(["POST /auth/login/password"]):::http --> B["Проверить DTO и нормализовать логин"]:::action
     B --> C[("Прочитать User и хеш пароля")]:::data
     C --> D["Сравнить пароль с хешем"]:::action
     D --> E["Выпустить access и refresh JWT"]:::action
@@ -93,7 +93,7 @@ flowchart TD
 
 <a id="reissue-code"></a>
 
-## PATCH /auth/login/code
+## PATCH /account/accessCode
 
 Перевыпускает секретный код до установки пароля. Требует access-cookie, действующую собственную сессию и текущий код. Запрос с `accessCode` возвращает `200 { accessCode }` с новым кодом и новые auth-cookies.
 
@@ -101,7 +101,7 @@ flowchart TD
 flowchart TD
     accTitle: Перевыпуск секретного кода
     accDescr: Новый код, обновление текущей сессии и удаление остальных сессий сохраняются одной транзакцией перед ответом.
-    A(["PATCH /auth/login/code"]):::http --> B["Проверить DTO и access JWT"]:::action
+    A(["PATCH /account/accessCode"]):::http --> B["Проверить DTO и access JWT"]:::action
     subgraph TX["Транзакция MongoDB"]
         C[("Заменить хеш кода User при совпадении старого")]:::data --> D["Выпустить новые JWT"]:::action
         D --> E[("Обновить действующую UserSession")]:::data
@@ -300,7 +300,7 @@ flowchart TD
 
 ## Общий фон: доставка письма
 
-`POST /auth/password/reset`, `POST /account/credentials` и `POST /account/email` напрямую вызывают `MailService.send`, который проверяет адрес/тему/содержимое и **ожидает** `JobService.add(SEND_MAIL_JOB, payload)`. Результат `queued` и queue id не означают доставку. Каждая HTTP-схема показывает собственную ветку отказа постановки; фоновый сбой не меняет уже отправленный HTTP-ответ и автоматически не удаляет подтверждение.
+`POST /auth/password/reset`, `POST /account/credentialSetup` и `POST /account/emailChange` напрямую вызывают `MailService.send`, который проверяет адрес/тему/содержимое и **ожидает** `JobService.add(SEND_MAIL_JOB, payload)`. Результат `queued` и queue id не означают доставку. Каждая HTTP-схема показывает собственную ветку отказа постановки; фоновый сбой не меняет уже отправленный HTTP-ответ и автоматически не удаляет подтверждение.
 
 ```mermaid
 flowchart TD

@@ -1,4 +1,4 @@
-import { checkIsNonNegativeSafeInteger } from "@entities/shared/functions/checks/checkIsNonNegativeSafeInteger"
+import { isNonNegativeSafeInteger } from "@shared/functions/checks/isNonNegativeSafeInteger"
 import type { TCreateEntity } from "@infrastructure/database/types/TCreateEntity"
 import { MongoEntity } from "@infrastructure/database/types/MongoEntity"
 import type { TCreateUserItemStatusCounts } from "./userItemStatusCounts.schema"
@@ -22,7 +22,7 @@ class ItemStats extends MongoEntity {
     type: Number,
     required: true,
     min: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
     default: 0,
   })
   completedAttemptsCount: number
@@ -31,7 +31,7 @@ class ItemStats extends MongoEntity {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   ratingsCount: number
 
@@ -57,7 +57,7 @@ class ItemStats extends MongoEntity {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   favoritesCount: number
 }

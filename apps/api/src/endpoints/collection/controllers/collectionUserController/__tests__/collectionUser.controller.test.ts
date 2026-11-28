@@ -8,7 +8,7 @@ import { CollectionUserController } from "../core/collectionUser.controller"
 describe("CollectionUserController", () => {
   const createController = async () => {
     const service = {
-      getUser: jest.fn<CollectionUserService["getUser"]>(),
+      resetReaction: jest.fn<CollectionUserService["resetReaction"]>(),
       updateReaction: jest.fn<CollectionUserService["updateReaction"]>(),
     }
     const moduleRef = await Test.createTestingModule({
@@ -18,18 +18,12 @@ describe("CollectionUserController", () => {
     return { controller: moduleRef.get(CollectionUserController), service }
   }
 
-  it("возвращает личную реакцию и передаёт cookie и ID сервису", async () => {
+  it("передаёт cookie и ID при сбросе реакции и завершает без тела", async () => {
     const { controller, service } = await createController()
     const id = new Types.ObjectId()
-    const reaction = {
-      isFavorite: true,
-      rating: null,
-      isHidden: false,
-      progress: { completed: 1, total: 3 },
-    }
-    service.getUser.mockResolvedValue(reaction)
-    await expect(controller.getUser("token", id)).resolves.toEqual(reaction)
-    expect(service.getUser).toHaveBeenCalledWith("token", id)
+    service.resetReaction.mockResolvedValue(undefined)
+    await expect(controller.resetReaction("token", id)).resolves.toBeUndefined()
+    expect(service.resetReaction).toHaveBeenCalledWith("token", id)
   })
 
   it.each([
@@ -60,16 +54,16 @@ describe("CollectionUserController", () => {
     expect(service.updateReaction).not.toHaveBeenCalled()
   })
 
-  it("сохраняет ошибки сервиса при чтении и изменении", async () => {
+  it("сохраняет ошибки сервиса при сбросе и изменении", async () => {
     const { controller, service } = await createController()
     const error = new NotFoundException()
-    service.getUser.mockRejectedValue(error)
+    service.resetReaction.mockRejectedValue(error)
     service.updateReaction.mockRejectedValue(error)
     const id = new Types.ObjectId()
-    await expect(controller.getUser(undefined, id)).rejects.toBe(error)
+    await expect(controller.resetReaction(undefined, id)).rejects.toBe(error)
     await expect(
       controller.updateReaction(undefined, id, { isHidden: true }),
     ).rejects.toBe(error)
-    expect(service.getUser).toHaveBeenCalledWith(undefined, id)
+    expect(service.resetReaction).toHaveBeenCalledWith(undefined, id)
   })
 })

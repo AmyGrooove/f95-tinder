@@ -16,9 +16,13 @@ import { resolveMediaUrl } from "@endpoints/shared/functions/resolveMediaUrl"
 import { EMediaSource } from "@entities/shared/schemas/EMediaSource"
 import { UserRepository } from "@entities/user/services/userRepository"
 import { UserCollectionRepository } from "@entities/userCollection/services/userCollectionRepository"
+import { EUserActivityType } from "@entities/userActivity/schemas/EUserActivityType"
+import { UserActivityRepository } from "@entities/userActivity/services/userActivityRepository"
 import { ItemRepository } from "@entities/item/services/itemRepository"
 import { ItemCollectionRepository } from "@entities/itemCollection/services/itemCollectionRepository"
 import { CollectionRepository } from "@entities/collection/services/collectionRepository"
+import { checkIsSiteCollection } from "@entities/collection/functions/checkIsSiteCollection"
+import { SiteCollectionRatingsStatsRepository } from "@entities/siteStats/services/siteCollectionRatingsStatsRepository"
 import type { Collection } from "@entities/collection/schemas/collection.schema"
 import { ECollectionBlockType } from "@entities/collection/schemas/ECollectionBlockType"
 import type {
@@ -53,6 +57,8 @@ class CollectionService {
     private readonly storageService: StorageService,
     private readonly userCollectionRepository: UserCollectionRepository,
     private readonly posterEvents: CollectionPosterEventsService,
+    private readonly activityRepository: UserActivityRepository,
+    private readonly siteCollectionRatingsStatsRepository: SiteCollectionRatingsStatsRepository,
   ) {}
 
   async create(accessToken: unknown, body: CreateCollectionBodyDto) {
@@ -124,14 +130,28 @@ class CollectionService {
           )
         }
 
+        await this.activityRepository.append(
+          userId,
+          [
+            {
+              type: EUserActivityType.COLLECTION_CREATED,
+              payload: { collection: created._id },
+            },
+          ],
+          transactionSession,
+        )
+
         return created
       },
     )
 
-    return { id: collection._id.toHexString() }
+    return { collectionId: collection._id.toHexString() }
   }
 
-  async getById(id: Types.ObjectId): Promise<CollectionResponseDto> {
+  async getById(id: Types.ObjectId, accessToken?: unknown) {
+    const userId = isUndefined(accessToken)
+      ? undefined
+      : await this.collectionAuthService.authenticate(accessToken)
     const collection = await this.collectionRepository.findNotDeletedById(id)
 
     if (isNil(collection)) {
@@ -141,33 +161,48 @@ class CollectionService {
     const groupIds = collection.blocks
       .filter((block) => block.type === ECollectionBlockType.GROUP)
       .map((block) => block.id)
-    const [user, { total }, statistics] = await Promise.all([
+    const [user, itemCount, summaries, viewer] = await Promise.all([
       isNil(collection.author)
         ? null
         : this.userRepository.read.findById(collection.author.toHexString(), {
             _id: 1,
             avatar: 1,
             displayName: 1,
+            username: 1,
           }),
-      this.itemCollectionRepository.readAvailableCounts({
+      this.itemCollectionRepository.readAvailableCount({
         collectionId: id,
         groupIds,
       }),
-      this.userCollectionRepository.readStatistics(id),
+      this.collectionRepository.readRatingSummariesByIds([id]),
+      isUndefined(userId) ? undefined : this.readViewer(userId, id, groupIds),
     ])
 
-    return this.mapResponse(
+    const body = this.mapResponse(
       collection,
       isNil(user)
         ? null
         : {
             userId: user._id.toHexString(),
+            username: user.username,
             avatarUrl:
               resolveMediaUrl(user.avatar, this.storageService) ?? null,
             displayName: user.displayName,
           },
-      { itemCount: total, ...statistics },
+      {
+        itemCount,
+        ...(summaries.get(id.toHexString()) ?? {
+          ratingAverage: null,
+          ratingsCount: 0,
+          favoritesCount: 0,
+        }),
+      },
     )
+
+    return {
+      body: isUndefined(viewer) ? body : { ...body, viewer },
+      version: collection.version,
+    }
   }
 
   async update(accessToken: unknown, props: IUpdateCollectionRequestProps) {
@@ -277,6 +312,17 @@ class CollectionService {
           { session: transactionSession },
         )
       }
+
+      await this.activityRepository.append(
+        userId,
+        [
+          {
+            type: EUserActivityType.COLLECTION_UPDATED,
+            payload: { collection: id },
+          },
+        ],
+        transactionSession,
+      )
     })
   }
 
@@ -313,31 +359,47 @@ class CollectionService {
     const previousPosters = collection.media.filter(
       (media) => media.type === EMediaType.POSTER,
     )
-    const updated = await this.collectionRepository.updateVersioned({
-      id: id,
-      authorId: userId,
-      version: collection.version,
-      changes: {
-        title: collection.title,
-        description: collection.description,
-        type: collection.type,
-        blocks: collection.blocks,
-        media: [
-          {
-            src: path,
-            source: EMediaSource.STORAGE_KEY,
-            language: null,
-            type: EMediaType.POSTER,
+    await this.transactionService.run(async (session) => {
+      const updated = await this.collectionRepository.updateVersioned(
+        {
+          id,
+          authorId: userId,
+          version: collection.version,
+          changes: {
+            title: collection.title,
+            description: collection.description,
+            type: collection.type,
+            blocks: collection.blocks,
+            media: [
+              {
+                src: path,
+                source: EMediaSource.STORAGE_KEY,
+                language: null,
+                type: EMediaType.POSTER,
+              },
+              ...collection.media.filter(
+                (media) => media.type !== EMediaType.POSTER,
+              ),
+            ],
           },
-          ...collection.media.filter(
-            (media) => media.type !== EMediaType.POSTER,
-          ),
+        },
+        { session },
+      )
+      if (isNil(updated)) {
+        throw new ConflictException(DICTIONARY.collection.versionConflict)
+      }
+
+      await this.activityRepository.append(
+        userId,
+        [
+          {
+            type: EUserActivityType.COLLECTION_UPDATED,
+            payload: { collection: id },
+          },
         ],
-      },
+        session,
+      )
     })
-    if (isNil(updated)) {
-      throw new ConflictException(DICTIONARY.collection.versionConflict)
-    }
 
     await this.posterEvents.publishChanged({
       collectionId: id.toHexString(),
@@ -349,14 +411,27 @@ class CollectionService {
   async remove(accessToken: unknown, id: Types.ObjectId) {
     const userId = await this.collectionAuthService.authenticate(accessToken)
 
-    const collection = await this.collectionRepository.softDeleteByAuthor(
-      id,
-      userId,
-    )
+    await this.transactionService.run(
+      async (session) => {
+        const collection = await this.collectionRepository.softDeleteByAuthor(
+          id,
+          userId,
+          { session },
+        )
 
-    if (isNil(collection)) {
-      throw new NotFoundException(DICTIONARY.collection.notFound)
-    }
+        if (isNil(collection)) {
+          throw new NotFoundException(DICTIONARY.collection.notFound)
+        }
+
+        const { sum, count } =
+          await this.userCollectionRepository.readRatingTotals(id, session)
+        await this.siteCollectionRatingsStatsRepository.applyChanges(
+          { sum: -sum, count: -count },
+          session,
+        )
+      },
+      { readConcern: { level: "snapshot" } },
+    )
   }
 
   private normalizeUniqueIds(ids: string[], message: string) {
@@ -731,20 +806,44 @@ class CollectionService {
     return { id, type: ECollectionBlockType.TEXT, content: block.content }
   }
 
+  private async readViewer(
+    userId: Types.ObjectId,
+    collectionId: Types.ObjectId,
+    groupIds: Types.ObjectId[],
+  ): Promise<NonNullable<CollectionResponseDto["viewer"]>> {
+    const [reaction, progress] = await Promise.all([
+      this.userCollectionRepository.findByUserAndCollection(
+        userId,
+        collectionId,
+      ),
+      this.itemCollectionRepository.readProgressCount(
+        { collectionId, groupIds },
+        userId,
+      ),
+    ])
+
+    return {
+      isFavorite: reaction?.isFavorite ?? false,
+      isFollowed: reaction?.isFollowed ?? false,
+      rating: reaction?.rating ?? null,
+      isHidden: reaction?.isHidden ?? false,
+      progress,
+    }
+  }
+
   private mapResponse(
     collection: HydratedDocument<Collection>,
     author: CollectionResponseDto["author"],
-    statistics: Pick<
-      CollectionResponseDto,
-      "itemCount" | "ratingAverage" | "ratingsCount" | "favoritesCount"
-    >,
+    summary: CollectionResponseDto["summary"],
   ): CollectionResponseDto {
-    const media = mapMediaSources(collection.media, this.storageService)
+    const [poster] = mapMediaSources(
+      collection.media.filter((entry) => entry.type === EMediaType.POSTER),
+      this.storageService,
+    )
 
     return {
-      collectionId: collection._id.toHexString(),
-      version: collection.version,
       author,
+      isSiteCollection: checkIsSiteCollection(collection.author),
       type: collection.type,
       title: {
         [ELanguage.RUSSIAN]: collection.title[ELanguage.RUSSIAN],
@@ -754,13 +853,11 @@ class CollectionService {
         [ELanguage.RUSSIAN]: collection.description[ELanguage.RUSSIAN],
         [ELanguage.ENGLISH]: collection.description[ELanguage.ENGLISH],
       },
-      posterUrl:
-        media.find((entry) => entry.type === EMediaType.POSTER)?.src ?? null,
-      media,
+      posterUrl: poster?.src ?? null,
       blocks: collection.blocks.map((block) => this.mapBlock(block)),
       createdAt: collection.createdAt.toISOString(),
       updatedAt: collection.updatedAt.toISOString(),
-      ...statistics,
+      summary,
     }
   }
 

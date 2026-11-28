@@ -1,15 +1,7 @@
 import { Injectable } from "@nestjs/common"
 import { InjectModel } from "@nestjs/mongoose"
-import type {
-  HydratedDocument,
-  Model,
-  PipelineStage,
-  QueryOptions,
-  Types,
-} from "mongoose"
+import type { HydratedDocument, Model, QueryOptions, Types } from "mongoose"
 
-import { ITEM_RATING_SCORE_SETTINGS } from "@entities/itemStats/static/ITEM_RATING_SCORE_SETTINGS"
-import { AggregationBuilder } from "@infrastructure/database/services/aggregationBuilder"
 import { MongoAggregationRepository } from "@infrastructure/database/services/mongoAggregationRepository"
 import { MongoBulkRepository } from "@infrastructure/database/services/mongoBulkRepository"
 import { MongoPaginationRepository } from "@infrastructure/database/services/mongoPaginationRepository"
@@ -18,15 +10,14 @@ import { MongoWriteRepository } from "@infrastructure/database/services/mongoWri
 import { isNil } from "@shared/functions/checks/isNil"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
 
-import type { EItemType } from "../../../schemas/EItemType"
 import { Item } from "../../../schemas/item.schema"
 import type { TCreateItem } from "../../../schemas/item.schema"
-import { createPosterCardProjection } from "../functions/aggregationPipelines/createPosterCardProjection"
+import { createPosterCardsPipeline } from "../functions/aggregationPipelines/createPosterCardsPipeline"
+import { createRecommendationItemIdsPipeline } from "../functions/aggregationPipelines/createRecommendationItemIdsPipeline"
+import { createEligibleRecommendationItemsPipeline } from "../functions/aggregationPipelines/createEligibleRecommendationItemsPipeline"
+import { createSearchIndexBatchPipeline } from "../functions/aggregationPipelines/createSearchIndexBatchPipeline"
 import { createRecommendationEligibilityPipeline } from "../functions/aggregationPipelines/createRecommendationEligibilityPipeline"
-import { createRecommendationScoreProjection } from "../functions/aggregationPipelines/createRecommendationScoreProjection"
-import { createSearchIndexMetricsLookup } from "../functions/aggregationPipelines/createSearchIndexMetricsLookup"
-import { createSearchIndexProjection } from "../functions/aggregationPipelines/createSearchIndexProjection"
-import { createSearchIndexTagsLookup } from "../functions/aggregationPipelines/createSearchIndexTagsLookup"
+import type { IPosterCardsPipelineOptions } from "../types/IPosterCardsPipelineOptions"
 import type { IItemPosterCard } from "../types/IItemPosterCard"
 import type { IItemSearchIndexEntry } from "../types/IItemSearchIndexEntry"
 import type {
@@ -83,17 +74,9 @@ class ItemRepository {
   }
 
   readSearchIndexBatch(props: IReadSearchIndexBatchProps) {
-    const { limit, afterId } = props
-
-    const pipeline = new AggregationBuilder()
-      .match(!isUndefined(afterId) ? { _id: { $gt: afterId } } : {})
-      .sort({ _id: 1 })
-      .limit(limit)
-      .use(createSearchIndexTagsLookup(), createSearchIndexMetricsLookup())
-      .project(createSearchIndexProjection())
-      .build()
-
-    return this.aggregation.aggregate<IItemSearchIndexEntry>(pipeline)
+    return this.aggregation.aggregate<IItemSearchIndexEntry>(
+      createSearchIndexBatchPipeline(props),
+    )
   }
 
   readPopularItemIds(props: IReadPopularItemIdsProps) {
@@ -107,24 +90,16 @@ class ItemRepository {
   async readEligibleRecommendationItems(
     props: IReadEligibleRecommendationItemsProps,
   ) {
-    const { ids, types } = props
+    const { ids } = props
     const eligibility = createRecommendationEligibilityPipeline(props)
 
     if (ids.length === 0 || isNil(eligibility)) {
       return []
     }
 
-    const pipeline = new AggregationBuilder()
-      .match({
-        _id: { $in: ids },
-        deletedAt: null,
-        ...(isUndefined(types) ? {} : { type: { $in: types } }),
-      })
-      .use(...eligibility)
-      .project({ _id: 1, type: 1 })
-      .build()
-
-    return this.aggregation.aggregate<Pick<Item, "_id" | "type">>(pipeline)
+    return this.aggregation.aggregate<Pick<Item, "_id" | "type">>(
+      createEligibleRecommendationItemsPipeline(props, eligibility),
+    )
   }
 
   async readRecommendationPosterCards(
@@ -171,76 +146,34 @@ class ItemRepository {
     props: IReadPopularItemIdsProps,
     releaseWindow?: IItemReleaseWindow,
   ) {
-    const { type, limit, siteRatingAverage } = props
-    const isNew = !isUndefined(releaseWindow)
     const eligibility = createRecommendationEligibilityPipeline(props, {
-      ratingMode: isNew ? "optional" : "required",
+      ratingMode: isUndefined(releaseWindow) ? "required" : "optional",
     })
 
     if (isNil(eligibility)) {
       return []
     }
 
-    const { priorWeight, defaultSiteRatingAverage } = ITEM_RATING_SCORE_SETTINGS
-    const baseline = siteRatingAverage ?? defaultSiteRatingAverage
-    const pipeline = new AggregationBuilder()
-      .match({
-        type,
-        deletedAt: null,
-        ...(isNew
-          ? {
-              releaseDate: {
-                $gte: releaseWindow.from,
-                $lte: releaseWindow.through,
-              },
-            }
-          : {}),
-      })
-      .use(...eligibility)
-      .project(createRecommendationScoreProjection(priorWeight, baseline))
-      .sort(
-        isNew
-          ? { releaseDate: -1, ratingScore: -1, _id: 1 }
-          : { ratingScore: -1, ratingsCount: -1, _id: 1 },
-      )
-      .limit(limit)
-      .project({ _id: 1 })
-      .build()
-
-    const items = await this.aggregation.aggregate<Pick<Item, "_id">>(pipeline)
+    const items = await this.aggregation.aggregate<Pick<Item, "_id">>(
+      createRecommendationItemIdsPipeline(props, {
+        eligibility,
+        releaseWindow,
+      }),
+    )
 
     return items.map((item) => item._id)
   }
 
   private async readOrderedPosterCards<
     TCard extends IItemPosterCard = IItemPosterCard,
-  >(
-    ids: readonly Types.ObjectId[],
-    options: {
-      types?: readonly EItemType[]
-      eligibility?: PipelineStage[]
-      details?: PipelineStage.Project["$project"]
-    } = {},
-  ) {
+  >(ids: readonly Types.ObjectId[], options: IPosterCardsPipelineOptions = {}) {
     if (ids.length === 0) {
       return []
     }
 
-    const { types, eligibility = [], details = {} } = options
-    const builder = new AggregationBuilder().match({
-      _id: { $in: ids },
-      deletedAt: null,
-    })
-
-    if (!isUndefined(types)) {
-      builder.match({ type: { $in: types } })
-    }
-
-    const pipeline = builder
-      .use(...eligibility)
-      .project(createPosterCardProjection(details))
-      .build()
-    const cards = await this.aggregation.aggregate<TCard>(pipeline)
+    const cards = await this.aggregation.aggregate<TCard>(
+      createPosterCardsPipeline(ids, options),
+    )
     const cardsById = new Map(
       cards.map((card) => [card._id.toHexString(), card]),
     )

@@ -1,10 +1,9 @@
+import { mapLanguageText } from "@endpoints/shared/functions/mapLanguageText"
+import { isNonNegativeSafeInteger } from "@shared/functions/checks/isNonNegativeSafeInteger"
 import { REGEX } from "@shared/static/REGEX"
 import { ELanguage } from "@entities/shared/schemas/ELanguage"
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common"
+import { EMediaType } from "@entities/shared/schemas/EMediaType"
+import { Injectable, NotFoundException } from "@nestjs/common"
 import { Types } from "mongoose"
 
 import { CollectionRepository } from "@entities/collection/services/collectionRepository"
@@ -15,8 +14,6 @@ import { ECollectionBlockType } from "@entities/collection/schemas/ECollectionBl
 import { EItemType } from "@entities/item/schemas/EItemType"
 import { calculateItemRatingScore } from "@entities/itemStats/functions/calculateItemRatingScore"
 import { SiteRatingsStatsRepository } from "@entities/siteStats/services/siteRatingsStatsRepository"
-import { UserCollectionRepository } from "@entities/userCollection/services/userCollectionRepository"
-import { EUserItemStatus } from "@entities/userItem/schemas/EUserItemStatus"
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
 import { ESort } from "@entities/shared/types/ESort"
 import { ESortDirection } from "@entities/shared/types/ESortDirection"
@@ -28,7 +25,6 @@ import { CursorService } from "@infrastructure/cache/services/cursorService"
 import { StorageService } from "@infrastructure/storage/services/storageService"
 import { isArray } from "@shared/functions/checks/isArray"
 import { isInt } from "@shared/functions/checks/isInt"
-import { isNonNegativeSafe } from "@shared/functions/checks/isNonNegativeSafe"
 import { isNil } from "@shared/functions/checks/isNil"
 import { isString } from "@shared/functions/checks/isString"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
@@ -39,12 +35,13 @@ import type {
   ItemCollectionsResponseDto,
 } from "../dto/itemCollections.response"
 
+const COLLECTION_ITEMS_PAGE_SIZE = 20
+
 @Injectable()
 class CollectionContentService {
   constructor(
     private readonly collectionRepository: CollectionRepository,
     private readonly itemCollectionRepository: ItemCollectionRepository,
-    private readonly userCollectionRepository: UserCollectionRepository,
     private readonly collectionAuthService: CollectionAuthService,
     private readonly cursorService: CursorService,
     private readonly storageService: StorageService,
@@ -55,49 +52,27 @@ class CollectionContentService {
     props: IGetItemCollectionsRequestProps,
   ): Promise<ItemCollectionsResponseDto> {
     const { accessToken, id, query } = props
-    const {
-      cursor,
-      types,
-      search,
-      rating,
-      limit = 50,
-      mode = ECollectionMode.GROUPED,
-      sort = ECollectionSort.COLLECTION,
-    } = query
+    const { cursor, types, sorting, mode = ECollectionMode.GROUPED } = query
+    const limit = COLLECTION_ITEMS_PAGE_SIZE
+    const sort = sorting?.sort ?? ECollectionSort.COLLECTION
     const isGrouped = mode === ECollectionMode.GROUPED
     const isAuthorOrder = sort === ECollectionSort.COLLECTION
     const direction =
-      query.direction ??
+      sorting?.direction ??
       (sort === ESort.TITLE ? ESortDirection.ASC : ESortDirection.DESC)
     const language =
       sort === ESort.TITLE
-        ? (query.language ?? ELanguage.RUSSIAN)
+        ? (sorting?.language ?? ELanguage.RUSSIAN)
         : ELanguage.RUSSIAN
-    const isDefaultView =
-      isGrouped && isAuthorOrder && isUndefined(search) && isUndefined(rating)
-
-    if (!isUndefined(rating)) {
-      const { min, max } = rating
-      if ((isUndefined(min) && isUndefined(max)) || (min ?? 1) > (max ?? 10)) {
-        throw new BadRequestException(
-          DICTIONARY.collection.invalidItemsRatingRange,
-        )
-      }
-    }
+    const isDefaultView = isGrouped && isAuthorOrder
 
     const allTypes = Object.values(EItemType)
     const filteredTypes = types?.length === allTypes.length ? undefined : types
     const userId = isUndefined(accessToken)
       ? undefined
       : await this.collectionAuthService.authenticate(accessToken)
-    const isCollectionHideFilterApplied =
-      !isUndefined(userId) && query.isPersonalFilteringEnabled === true
-    const isItemStatusOnlyFilterApplied =
-      !isUndefined(userId) &&
-      !isCollectionHideFilterApplied &&
-      query.isItemStatusFilteringEnabled === true
     const isItemStatusFilterApplied =
-      isCollectionHideFilterApplied || isItemStatusOnlyFilterApplied
+      !isUndefined(userId) && query.isItemStatusFilteringEnabled === true
     const { collection, groupIds } = await this.getContentContext(id)
     const scope = [
       "collectionItems",
@@ -106,19 +81,10 @@ class CollectionContentService {
       [...(filteredTypes ?? allTypes)].sort(),
       limit,
       userId?.toHexString() ?? null,
-      isCollectionHideFilterApplied,
+      isItemStatusFilterApplied ? "onHold,completed,dropped" : false,
       ...(isDefaultView
         ? []
-        : [
-            mode,
-            sort,
-            isAuthorOrder ? null : direction,
-            language,
-            search ?? null,
-            rating?.min ?? null,
-            rating?.max ?? null,
-          ]),
-      ...(isItemStatusOnlyFilterApplied ? ["itemStatusFilter"] : []),
+        : [mode, sort, isAuthorOrder ? null : direction, language]),
     ]
     const after = isAuthorOrder
       ? this.readCursor(cursor, scope, groupIds.length)
@@ -131,32 +97,11 @@ class CollectionContentService {
       query.isMetadataIncluded === true
         ? {
             metadata: {
-              label: {
-                ru: collection.title.ru ?? null,
-                en: collection.title.en ?? null,
-              },
-              description: {
-                ru: collection.description?.ru ?? null,
-                en: collection.description?.en ?? null,
-              },
+              label: mapLanguageText(collection.title),
+              description: mapLanguageText(collection.description),
             },
           }
         : {}
-
-    if (isCollectionHideFilterApplied) {
-      const reaction =
-        await this.userCollectionRepository.findByUserAndCollection(userId, id)
-
-      if (reaction?.isHidden === true) {
-        return {
-          nextCursor: null,
-          blocks: [],
-          ...(!isGrouped && { items: [] }),
-          ...metadata,
-          isHidden: true,
-        }
-      }
-    }
 
     const rows = await this.itemCollectionRepository.readContentSlice({
       collectionId: id,
@@ -167,8 +112,6 @@ class CollectionContentService {
       userId,
       isPersonalFilterApplied: isItemStatusFilterApplied,
       isGrouped,
-      search,
-      rating,
       sort: isAuthorOrder
         ? undefined
         : {
@@ -195,7 +138,7 @@ class CollectionContentService {
       page.length === 0
         ? null
         : await this.siteRatingsStatsRepository.readAverage()
-    const response = { nextCursor, ...metadata, isHidden: false }
+    const response = { nextCursor, ...metadata }
 
     if (!isGrouped) {
       return {
@@ -205,11 +148,7 @@ class CollectionContentService {
       }
     }
 
-    const isFiltered =
-      !isUndefined(filteredTypes) ||
-      isItemStatusFilterApplied ||
-      !isUndefined(search) ||
-      !isUndefined(rating)
+    const isFiltered = !isUndefined(filteredTypes) || isItemStatusFilterApplied
     const blocks =
       rows.length === 0 && isFiltered
         ? []
@@ -247,10 +186,7 @@ class CollectionContentService {
         if (groupOrder >= previousGroupOrder) {
           pendingText.push({
             type: block.type,
-            content: {
-              ru: block.content?.ru ?? null,
-              en: block.content?.en ?? null,
-            },
+            content: mapLanguageText(block.content),
           })
         }
         continue
@@ -263,7 +199,7 @@ class CollectionContentService {
       }
 
       blocks.push(...pendingText, {
-        id: block.id.toHexString(),
+        blockId: block.id.toHexString(),
         type: block.type,
         title: isNil(block.title)
           ? null
@@ -302,8 +238,7 @@ class CollectionContentService {
         value[0] >= limit &&
         value[0] <= Number.MAX_SAFE_INTEGER - limit &&
         value[0] % limit === 0 &&
-        isInt(value[1]) &&
-        isNonNegativeSafe(value[1]) &&
+        isNonNegativeSafeInteger(value[1]) &&
         value[1] < groupCount,
       invalidCursorMessage: DICTIONARY.collection.invalidItemsCursor,
     })
@@ -326,11 +261,9 @@ class CollectionContentService {
       isPosition: (value): value is [number, number, string] =>
         isArray(value) &&
         value.length === 3 &&
-        isInt(value[0]) &&
-        isNonNegativeSafe(value[0]) &&
+        isNonNegativeSafeInteger(value[0]) &&
         value[0] < groupCount &&
-        isInt(value[1]) &&
-        isNonNegativeSafe(value[1]) &&
+        isNonNegativeSafeInteger(value[1]) &&
         isString(value[2]) &&
         REGEX.MONGO_OBJECT_ID.test(value[2]),
       invalidCursorMessage: DICTIONARY.collection.invalidItemsCursor,
@@ -357,31 +290,31 @@ class CollectionContentService {
     card: IItemCollectionCard,
     siteRatingAverage: number | null,
   ): CollectionGroupItemResponseDto {
-    const status = card.viewerItem?.status
-    const userStatus =
-      status === EUserItemStatus.BLOCKED || status === EUserItemStatus.SKIPPED
-        ? null
-        : (status ?? null)
+    const { viewerItem } = card
+    const posters = (card.item.media ?? []).filter(
+      (media) => media.type === EMediaType.POSTER,
+    )
 
     return {
-      id: card.item._id.toHexString(),
+      itemId: card.item._id.toHexString(),
       type: card.item.type,
       title: {
         [ELanguage.RUSSIAN]: card.item.title[ELanguage.RUSSIAN],
         [ELanguage.ENGLISH]: card.item.title[ELanguage.ENGLISH],
       },
-      media: mapMediaSources(card.item.media ?? [], this.storageService),
+      posterUrl: mapMediaSources(posters, this.storageService)[0]?.src ?? null,
       note: card.note,
       ratingAverage: calculateItemRatingScore({
         ratingAverage: card.ratingAverage ?? null,
         ratingsCount: card.ratingsCount,
         siteRatingAverage,
       }),
-      userRating: card.viewerItem?.rating ?? null,
-      userStatus,
-      userProgress: isNil(userStatus)
+      viewer: isNil(viewerItem)
         ? null
-        : (card.viewerItem?.progress ?? null),
+        : {
+            status: viewerItem.status,
+            rating: viewerItem.rating ?? null,
+          },
     }
   }
 }

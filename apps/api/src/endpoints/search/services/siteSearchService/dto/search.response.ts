@@ -19,9 +19,6 @@ class SearchItemViewerResponseDto {
     oneOf: [{ type: "integer", minimum: 1, maximum: 10 }, { type: "null" }],
   })
   rating: number | null
-
-  @ApiProperty({ type: Boolean })
-  isFavorite: boolean
 }
 
 @ApiExtraModels(SearchItemViewerResponseDto)
@@ -49,7 +46,7 @@ class SearchItemResponseDto {
     nullable: true,
     description: SWAGGER_DICTIONARY.item.rating,
   })
-  rating: number | null
+  ratingAverage: number | null
 
   @ApiProperty({
     oneOf: [
@@ -77,8 +74,25 @@ class SearchUserResponseDto {
 
 class SearchCollectionAuthorResponseDto extends PickType(
   SearchUserResponseDto,
-  ["userId", "displayName", "avatarUrl"],
+  ["userId", "username", "displayName", "avatarUrl"],
 ) {}
+
+class SearchCollectionSummaryResponseDto {
+  @ApiProperty({ type: "integer", minimum: 0 })
+  itemCount: number
+
+  @ApiProperty({
+    type: Number,
+    minimum: 1,
+    maximum: 10,
+    nullable: true,
+    description: SWAGGER_DICTIONARY.collection.ratingAverage,
+  })
+  ratingAverage: number | null
+
+  @ApiProperty({ type: "integer", minimum: 0 })
+  ratingsCount: number
+}
 
 class SearchCollectionResponseDto {
   @ApiProperty({ type: String })
@@ -102,15 +116,12 @@ class SearchCollectionResponseDto {
 
   @ApiProperty({
     type: Boolean,
-    description: "Коллекция без пользовательского автора",
+    description: SWAGGER_DICTIONARY.collection.isSiteCollection,
   })
   isSiteCollection: boolean
 
-  @ApiProperty({ type: "integer", minimum: 0 })
-  itemCount: number
-
-  @ApiProperty({ type: Number, minimum: 1, maximum: 10, nullable: true })
-  ratingAverage: number | null
+  @ApiProperty({ type: SearchCollectionSummaryResponseDto })
+  summary: SearchCollectionSummaryResponseDto
 }
 
 class SearchResponseDto {

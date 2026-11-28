@@ -43,7 +43,7 @@ describe("SessionController", () => {
     const { controller, service, cookies } = await createController()
     const sessions = [
       {
-        id: new Types.ObjectId().toHexString(),
+        sessionId: new Types.ObjectId().toHexString(),
         userAgent: null,
         country: ECountry.UNKNOWN,
         createdAt: "2026-10-22T00:00:00.000Z",

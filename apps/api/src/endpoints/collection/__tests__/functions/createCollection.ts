@@ -63,9 +63,12 @@ const createCollection = async (
   })
   expect(response.statusCode).toBe(201)
 
-  const { id } = response.json<{ id: string }>()
-  expect(response.json()).toEqual({ id })
-  const details = await app.inject({ method: "GET", url: "/collections/" + id })
+  const { collectionId } = response.json<{ collectionId: string }>()
+  expect(response.json()).toEqual({ collectionId })
+  const details = await app.inject({
+    method: "GET",
+    url: "/collections/" + collectionId,
+  })
   expect(details.statusCode).toBe(200)
 
   return {
@@ -76,6 +79,7 @@ const createCollection = async (
     secondGroupId,
     textId,
     body,
+    collectionId,
     collection: details.json<CollectionResponseDto>(),
   }
 }

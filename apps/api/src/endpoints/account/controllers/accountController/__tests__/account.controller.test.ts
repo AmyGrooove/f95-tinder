@@ -9,6 +9,7 @@ import { Test, type TestingModule } from "@nestjs/testing"
 
 import { EUserRole } from "@entities/user/schemas/EUserRole"
 import { ECountry } from "@entities/shared/schemas/ECountry"
+import { ELanguage } from "@entities/shared/schemas/ELanguage"
 
 import { AccountController } from "../core/account.controller"
 import {
@@ -105,15 +106,15 @@ describe("AccountController", () => {
     const { controller, service } = await createController()
     const result = {
       user: {
-        id: "507f1f77bcf86cd799439011",
+        userId: "507f1f77bcf86cd799439011",
         username: "username",
         displayName: "Имя",
         avatarUrl: null,
-        email: null,
         role: EUserRole.USER,
+        language: ELanguage.RUSSIAN,
       },
       session: {
-        id: "507f1f77bcf86cd799439012",
+        sessionId: "507f1f77bcf86cd799439012",
         country: ECountry.RUSSIA,
         expiresAt: "2026-10-22T00:00:00.000Z",
       },

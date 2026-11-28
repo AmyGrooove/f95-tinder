@@ -1,9 +1,9 @@
 import { Module } from "@nestjs/common"
 
 import { AuthModule } from "@endpoints/auth/auth.module"
-import { SiteStatsModule } from "@entities/siteStats/siteStats.module"
 import { UserModule } from "@entities/user/user.module"
 import { UserItemModule } from "@entities/userItem/userItem.module"
+import { UserSessionModule } from "@entities/userSession/userSession.module"
 import { CacheModule } from "@infrastructure/cache/cache.module"
 import { StorageModule } from "@infrastructure/storage/storage.module"
 
@@ -15,9 +15,9 @@ import { UserProfileService } from "./services/userProfileService"
 @Module({
   imports: [
     AuthModule,
-    SiteStatsModule,
     UserModule,
     UserItemModule,
+    UserSessionModule,
     CacheModule,
     StorageModule,
   ],

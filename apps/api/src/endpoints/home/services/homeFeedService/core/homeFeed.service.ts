@@ -1,15 +1,23 @@
 import { randomInt } from "node:crypto"
-import { Injectable } from "@nestjs/common"
+import { Injectable, UnauthorizedException } from "@nestjs/common"
 
+import { AuthService } from "@endpoints/auth/services/authService"
 import { resolveMediaUrl } from "@endpoints/shared/functions/resolveMediaUrl"
 import { CollectionRepository } from "@entities/collection/services/collectionRepository"
 import { FactRepository } from "@entities/fact/services/factRepository"
+import { EItemType } from "@entities/item/schemas/EItemType"
+import { filterSingleValues } from "@entities/shared/functions/filterSingleValues"
 import { UserRepository } from "@entities/user/services/userRepository"
+import { UserItemRepository } from "@entities/userItem/services/userItemRepository"
 import { CacheService } from "@infrastructure/cache/services/cacheService"
 import { StorageService } from "@infrastructure/storage/services/storageService"
+import { mapLanguageText } from "@endpoints/shared/functions/mapLanguageText"
 import { isNil } from "@shared/functions/checks/isNil"
+import { isUndefined } from "@shared/functions/checks/isUndefined"
+import { requestContext } from "@shared/functions/context/requestContext"
 
 import { HOME_FEED_SCHEDULE } from "../../../static/HOME_FEED_SCHEDULE"
+import type { HomeFeedBodyDto } from "../dto/homeFeed.body"
 import type { HomeFeedResponseDto } from "../dto/homeFeed.response"
 import { HOME_FEED_BLOCK_ORDER } from "../static/HOME_FEED_BLOCK_ORDER"
 import { EHomeFeedBlockType } from "../types/EHomeFeedBlockType"
@@ -34,9 +42,18 @@ class HomeFeedService {
     private readonly collectionRepository: CollectionRepository,
     private readonly userRepository: UserRepository,
     private readonly storageService: StorageService,
+    private readonly authService: AuthService,
+    private readonly userItemRepository: UserItemRepository,
   ) {}
 
-  async getFeed(): Promise<HomeFeedResponseDto> {
+  async getFeed(
+    accessToken: unknown,
+    body: HomeFeedBodyDto,
+  ): Promise<HomeFeedResponseDto> {
+    const libraryContinueStatus = await this.readLibraryContinueStatus(
+      accessToken,
+      body,
+    )
     const { date, blocks } = await this.getOrCreateDailySelection()
     const factIds = blocks
       .filter(({ type }) => type === FACT)
@@ -86,7 +103,7 @@ class HomeFeedService {
       responseBlocks.push({
         type,
         factId: id,
-        text: { ru: fact.text.ru ?? null, en: fact.text.en ?? null },
+        text: mapLanguageText(fact.text),
         author: isNil(user)
           ? null
           : {
@@ -98,7 +115,53 @@ class HomeFeedService {
       })
     }
 
-    return { dailyFeedDate: date, blocks: responseBlocks }
+    return {
+      dailyFeedDate: date,
+      libraryContinueStatus,
+      blocks: responseBlocks,
+    }
+  }
+
+  private async readLibraryContinueStatus(
+    accessToken: unknown,
+    body: HomeFeedBodyDto,
+  ): Promise<HomeFeedResponseDto["libraryContinueStatus"]> {
+    if (isUndefined(accessToken)) {
+      return null
+    }
+
+    const payload = await this.authService
+      .verifyAccessToken(accessToken)
+      .catch((error: unknown) => {
+        if (error instanceof UnauthorizedException) {
+          return null
+        }
+
+        throw error
+      })
+
+    if (isNil(payload)) {
+      return null
+    }
+
+    const [session, user] = await Promise.all([
+      this.authService.getSession(payload),
+      this.userRepository.read.findById(payload.sub, { _id: 1 }),
+    ])
+
+    if (isNil(session) || isNil(user)) {
+      return null
+    }
+
+    requestContext.set("userId", user._id.toHexString())
+
+    const types = filterSingleValues(Object.values(EItemType), body.types)
+    const status = await this.userItemRepository.readLibraryContinueStatus(
+      user._id,
+      types,
+    )
+
+    return status ?? "none"
   }
 
   async getOrCreateDailySelection() {

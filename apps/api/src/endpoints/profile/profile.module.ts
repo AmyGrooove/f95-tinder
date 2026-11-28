@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common"
 
+import { CollectionModule } from "@entities/collection/collection.module"
 import { ItemModule } from "@entities/item/item.module"
 import { UserModule } from "@entities/user/user.module"
 import { UserActivityModule } from "@entities/userActivity/userActivity.module"
@@ -11,6 +12,7 @@ import { ProfileHistoryService } from "./services/profileHistoryService"
 
 @Module({
   imports: [
+    CollectionModule,
     ItemModule,
     UserModule,
     UserActivityModule,

@@ -4,7 +4,11 @@ import { Types } from "mongoose"
 import { RecommendationFeedService } from "@endpoints/recommendations/services/recommendationFeedService"
 import { RecommendationCursorExpiredError } from "@endpoints/recommendations/services/recommendationsService"
 import { mapMediaSources } from "@endpoints/shared/functions/mapMediaSources"
+import { EItemType } from "@entities/item/schemas/EItemType"
+import { filterSingleValues } from "@entities/shared/functions/filterSingleValues"
 import { StorageService } from "@infrastructure/storage/services/storageService"
+import { mapLanguageText } from "@endpoints/shared/functions/mapLanguageText"
+import { isNil } from "@shared/functions/checks/isNil"
 
 import type { RecommendationsBodyDto } from "../dto/recommendations.body"
 import type { RecommendationsResponseDto } from "../dto/recommendations.response"
@@ -20,27 +24,27 @@ class RecommendationsHttpService {
     accessToken: unknown,
     body: RecommendationsBodyDto,
   ): Promise<RecommendationsResponseDto> {
-    const { cursor, limit = 20, filter } = body
-    const { types, statuses, tags } = filter ?? {}
+    const { cursor, types, statuses, tags } = body
+    const { allOf, anyOf, noneOf } = tags ?? {}
 
     try {
-      const { items, count, nextCursor } = await this.feedService.readPage(
+      const { items, nextCursor } = await this.feedService.readPage(
         accessToken,
         {
           cursor,
-          limit,
+          limit: 20,
           filter: {
-            types,
+            types: filterSingleValues(Object.values(EItemType), types),
             library: statuses,
-            tags: tags?.map((group) => {
-              const { allOf, anyOf, noneOf } = group
-
-              return {
-                allOf: allOf?.map((id) => new Types.ObjectId(id)),
-                anyOf: anyOf?.map((id) => new Types.ObjectId(id)),
-                noneOf: noneOf?.map((id) => new Types.ObjectId(id)),
-              }
-            }),
+            tags: isNil(tags)
+              ? tags
+              : [
+                  {
+                    allOf: allOf?.map((id) => new Types.ObjectId(id)),
+                    anyOf: anyOf?.map((id) => new Types.ObjectId(id)),
+                    noneOf: noneOf?.map((id) => new Types.ObjectId(id)),
+                  },
+                ],
           },
         },
       )
@@ -60,15 +64,13 @@ class RecommendationsHttpService {
           return {
             itemId: _id.toHexString(),
             type,
-            title: { ru: title?.ru ?? null, en: title?.en ?? null },
+            title: mapLanguageText(title),
             posterUrl:
               mapMediaSources(media, this.storageService)[0]?.src ?? null,
             ratingAverage,
-            userRating,
-            userStatus,
+            viewer: { status: userStatus, rating: userRating },
           }
         }),
-        count,
         nextCursor,
       }
     } catch (error) {

@@ -13,7 +13,7 @@ describe("AccountSetupController", () => {
     const { app, mail } = getTestApplication()
     const response = await app.inject({
       method: "POST",
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers: { ...account.headers, origin: "https://foreign.example" },
       payload: {
         email: "setup@example.com",
@@ -31,7 +31,7 @@ describe("AccountSetupController", () => {
     const key = `bisky-test:account:setup:{${user._id.toHexString()}}`
     const requested = await app.inject({
       method: "POST",
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers,
       payload: { email: "  SETUP@EXAMPLE.COM  ", password, accessCode },
     })
@@ -55,7 +55,7 @@ describe("AccountSetupController", () => {
     const code = readConfirmationCode()
     const confirmed = await app.inject({
       method: "PATCH",
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers,
       payload: { code },
     })
@@ -74,7 +74,7 @@ describe("AccountSetupController", () => {
     expect(await compareHash(password, updated?.passwordHash ?? "")).toBe(true)
     const login = await app.inject({
       method: "POST",
-      url: "/auth/login",
+      url: "/auth/login/password",
       headers,
       payload: { username: user.username, password },
     })
@@ -88,7 +88,7 @@ describe("AccountSetupController", () => {
     expect(oldCode.statusCode).toBe(401)
     const repeated = await app.inject({
       method: "PATCH",
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers,
       payload: { code },
     })
@@ -100,7 +100,7 @@ describe("AccountSetupController", () => {
     const { user, headers, accessCode, password } = await createAccount()
     const requested = await app.inject({
       method: "POST",
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers,
       payload: { email: "setup@example.com", password, accessCode },
     })
@@ -109,7 +109,7 @@ describe("AccountSetupController", () => {
     const wrongCode = code === "000000" ? "000001" : "000000"
     const rejected = await app.inject({
       method: "PATCH",
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers,
       payload: { code: wrongCode },
     })
@@ -120,7 +120,7 @@ describe("AccountSetupController", () => {
     ).toMatchObject({ email: null, passwordHash: null })
     const confirmed = await app.inject({
       method: "PATCH",
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers,
       payload: { code },
     })
@@ -132,7 +132,7 @@ describe("AccountSetupController", () => {
     const { user, headers, accessCode, password } = await createAccount()
     const requested = await app.inject({
       method: "POST",
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers,
       payload: { email: "setup@example.com", password, accessCode },
     })
@@ -142,7 +142,7 @@ describe("AccountSetupController", () => {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const response = await app.inject({
         method: "PATCH",
-        url: "/account/credentials",
+        url: "/account/credentialSetup",
         headers,
         payload: { code: code === "000000" ? "000001" : "000000" },
       })
@@ -156,7 +156,7 @@ describe("AccountSetupController", () => {
     ).toBe(0)
     const response = await app.inject({
       method: "PATCH",
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers,
       payload: { code },
     })
@@ -168,7 +168,7 @@ describe("AccountSetupController", () => {
     const { headers, accessCode, password } = await createAccount()
     const request = {
       method: "POST" as const,
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers,
       payload: { email: "setup@example.com", password, accessCode },
     }
@@ -186,7 +186,7 @@ describe("AccountSetupController", () => {
       const users = connection.collection<User>("User")
       const requested = await app.inject({
         method: "POST",
-        url: "/account/credentials",
+        url: "/account/credentialSetup",
         headers,
         payload: { email: "setup@example.com", password, accessCode },
       })
@@ -202,7 +202,7 @@ describe("AccountSetupController", () => {
       } else {
         const reissued = await app.inject({
           method: "PATCH",
-          url: "/auth/login/code",
+          url: "/account/accessCode",
           headers,
           payload: { accessCode },
         })
@@ -220,7 +220,7 @@ describe("AccountSetupController", () => {
       const before = await users.find({}).toArray()
       const response = await app.inject({
         method: "PATCH",
-        url: "/account/credentials",
+        url: "/account/credentialSetup",
         headers,
         payload: { code },
       })
@@ -241,7 +241,7 @@ describe("AccountSetupController", () => {
     const { user, headers, accessCode, password } = await createAccount()
     const requested = await app.inject({
       method: "POST",
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers,
       payload: { email: "setup@example.com", password, accessCode },
     })
@@ -252,7 +252,7 @@ describe("AccountSetupController", () => {
     expect(await redis.exists(key)).toBe(0)
     const response = await app.inject({
       method: "PATCH",
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers,
       payload: { code },
     })
@@ -272,7 +272,7 @@ describe("AccountSetupController", () => {
       .mockRejectedValueOnce(new Error("Тестовый сбой почты"))
     const request = {
       method: "POST" as const,
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers,
       payload: { email: "setup@example.com", password, accessCode },
     }
@@ -292,7 +292,7 @@ describe("AccountSetupController", () => {
     const wrongCode = `${accessCode[0] === "a" ? "b" : "a"}${accessCode.slice(1)}`
     const response = await app.inject({
       method: "POST",
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers,
       payload: { email: "setup@example.com", password, accessCode: wrongCode },
     })
@@ -311,7 +311,7 @@ describe("AccountSetupController", () => {
     const { headers, accessCode, password } = await createAccount("password")
     const response = await app.inject({
       method: "POST",
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers,
       payload: { email: "setup@example.com", password, accessCode },
     })
@@ -326,7 +326,7 @@ describe("AccountSetupController", () => {
     const { headers, accessCode, password } = await createAccount()
     const response = await app.inject({
       method: "POST",
-      url: "/account/credentials",
+      url: "/account/credentialSetup",
       headers,
       payload: { email: existing.user.email, password, accessCode },
     })
@@ -336,11 +336,11 @@ describe("AccountSetupController", () => {
   })
 
   it.each(["POST", "PATCH"] as const)(
-    "возвращает 401 без cookies для %s /account/credentials",
+    "возвращает 401 без cookies для %s /account/credentialSetup",
     async (method) => {
       const response = await getTestApplication().app.inject({
         method,
-        url: "/account/credentials",
+        url: "/account/credentialSetup",
         headers: { origin: "http://localhost" },
         payload:
           method === "POST"
@@ -377,7 +377,7 @@ describe("AccountSetupController", () => {
       const { user, headers, accessCode, password } = await createAccount()
       const response = await app.inject({
         method: "POST",
-        url: "/account/credentials",
+        url: "/account/credentialSetup",
         headers,
         payload: {
           email: "setup@example.com",
@@ -418,7 +418,7 @@ describe("AccountSetupController", () => {
       const { headers } = await createAccount()
       const response = await app.inject({
         method: "PATCH",
-        url: "/account/credentials",
+        url: "/account/credentialSetup",
         headers,
         payload,
       })

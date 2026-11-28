@@ -24,6 +24,7 @@ import type { TCreateUserSession } from "../../../schemas/userSession.schema"
 import type { ICreateUserSessionProps } from "../types/ICreateUserSessionProps"
 import type { IUpdateUserSessionRefreshTokenProps } from "../types/IUpdateUserSessionRefreshTokenProps"
 import type { IUserSessionOwnerProps } from "../types/IUserSessionOwnerProps"
+import { createLastOnlineAtPipeline } from "../functions/aggregationPipelines/createLastOnlineAtPipeline"
 
 @Injectable()
 class UserSessionRepository {
@@ -85,6 +86,14 @@ class UserSessionRepository {
       },
       { sort: { createdAt: -1, _id: -1 } },
     )
+  }
+
+  async readLastOnlineAt(userId: Types.ObjectId): Promise<Date | null> {
+    const [activity] = await this.aggregation.aggregate<{
+      lastOnlineAt: Date | null
+    }>(createLastOnlineAtPipeline(userId))
+
+    return activity?.lastOnlineAt ?? null
   }
 
   createNew(props: ICreateUserSessionProps, options?: CreateOptions) {

@@ -7,12 +7,10 @@ import type { TCreateEntity } from "@infrastructure/database/types/TCreateEntity
 import type { LanguageText } from "@entities/shared/schemas/languageText.schema"
 import { LanguageTextSchema } from "@entities/shared/schemas/languageText.schema"
 import type { MediaSrc } from "@entities/shared/schemas/mediaSrc.schema"
-import {
-  checkIsCatalogMedia,
-  MediaSrcSchema,
-} from "@entities/shared/schemas/mediaSrc.schema"
+import { MediaSrcSchema } from "@entities/shared/schemas/mediaSrc.schema"
 import { checkIsLanguageTextFilled } from "@entities/shared/functions/checkIsLanguageTextFilled"
-import { checkIsNonNegativeSafeInteger } from "@entities/shared/functions/checks/checkIsNonNegativeSafeInteger"
+import { checkIsCatalogMedia } from "@entities/shared/functions/checks/checkIsCatalogMedia"
+import { isNonNegativeSafeInteger } from "@shared/functions/checks/isNonNegativeSafeInteger"
 import { isArray } from "@shared/functions/checks/isArray"
 import { isNil } from "@shared/functions/checks/isNil"
 import { COLLECTION_TYPES, ECollectionType } from "./ECollectionType"
@@ -28,7 +26,7 @@ class Collection extends MongoEntity {
     type: Number,
     required: true,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   version: number
 

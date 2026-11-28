@@ -17,6 +17,7 @@ import { RedisToken } from "@nestjs-redis/client"
 
 import { AccountModule } from "@endpoints/account/account.module"
 import { CollectionEndpointModule } from "@endpoints/collection/collection.module"
+import { CollectionRatingsInitializationService } from "@endpoints/collection/services/collectionRatingsInitializationService"
 import { TagCollectionsInitializationService } from "@endpoints/collection/services/tagCollectionsInitializationService"
 import { AuthModule } from "@endpoints/auth/auth.module"
 import { UserEndpointModule } from "@endpoints/user/user.module"
@@ -188,6 +189,7 @@ const createTestApplication = async (search?: {
     const reset = async () => {
       await redisEnvironment.reset()
       await database.reset()
+      await app.get(CollectionRatingsInitializationService).onModuleInit()
       mail.clear()
     }
 

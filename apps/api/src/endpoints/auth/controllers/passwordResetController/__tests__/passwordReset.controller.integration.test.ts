@@ -203,7 +203,7 @@ describe("PasswordResetController", () => {
     const other = await createAccount()
     const login = await app.inject({
       method: "POST",
-      url: "/auth/login",
+      url: "/auth/login/password",
       headers: { origin: "http://localhost" },
       payload: { username: account.user.username, password: account.password },
     })
@@ -299,7 +299,7 @@ describe("PasswordResetController", () => {
       (
         await app.inject({
           method: "POST",
-          url: "/auth/login",
+          url: "/auth/login/password",
           headers: { origin: "http://localhost" },
           payload: { username: account.user.username, password: newPassword },
         })

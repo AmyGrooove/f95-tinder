@@ -8,21 +8,43 @@
 
 ## GET /account/whoami
 
-`GET /account/whoami` с access-cookie и без тела возвращает 200 с `user` (`userId`, `username`, `displayName`, `avatarUrl`, `email`, `role`) и `session` (`sessionId`, `country`, `expiresAt` в ISO 8601).
+`GET /account/whoami` с access-cookie и без тела возвращает 200 с `user` (`userId`, `username`, `displayName`, `avatarUrl`, `role`, `language`) и `session` (`sessionId`, `country`, `expiresAt` в ISO 8601). При отсутствии записи настроек `user.language` равен `ru`.
 
 ```mermaid
 flowchart TD
     accTitle: Кто сейчас вошёл
-    accDescr: Проверить access JWT, параллельно прочитать пользователя и активную сессию, вернуть данные пользователя и текущей сессии
+    accDescr: Проверить access JWT, параллельно прочитать пользователя, его настройки и активную сессию
     A(["GET /account/whoami"]):::http --> B["Проверить access JWT"]:::action
-    B --> C[("Прочитать User и активную UserSession")]:::data
-    C --> D["Проверить наличие обеих записей"]:::action
+    B --> C[("Прочитать User, UserSettings и активную UserSession")]:::data
+    C --> D["Проверить наличие пользователя и сессии, определить язык"]:::action
     D --> E(["200 — пользователь и текущая сессия"]):::http
 ```
 
-Чтения User и UserSession параллельные, без транзакции и общего snapshot; нет записей, внешних вызовов или фоновой работы. Нет пользователя или сессии — 401. HTTP ждёт обоих чтений и маппинга.
+Чтения User, UserSettings и UserSession идут параллельно без общей транзакции. HTTP ждёт завершения всех трёх чтений. Если пользователь или сессия отсутствуют, сервер отвечает 401.
 
 **Технические подробности:** [AccountController.whoami](../../../../src/endpoints/account/controllers/accountController/core/account.controller.ts) → [AccountService.whoami](../../../../src/endpoints/account/services/accountService/core/account.service.ts) → AuthService.getSession/UserRepository.read.findById. [Response DTO](../../../../src/endpoints/account/services/accountService/dto/whoami.response.ts).
+
+<a id="settings"></a>
+
+## PATCH /account/settings
+
+Передай JSON `{"language":"en"}`. Поле `language` обязательно и принимает `ru` или `en`. Успешный ответ — `204 No Content` с `Cache-Control: no-store`, включая повторную запись того же языка. Сохранённое значение доступно в `user.language` через `GET /account/whoami`.
+
+```mermaid
+flowchart TD
+    accTitle: Изменение языка интерфейса
+    accDescr: Проверить запрос, пользователя и сессию, затем сохранить язык в настройках аккаунта
+    A(["PATCH /account/settings"]):::http --> B["Проверить JSON и access JWT"]:::action
+    B --> C[("Прочитать User и активную UserSession")]:::data
+    C --> D{"Пользователь и сессия найдены?"}
+    D -->|Нет| E(["401 — нет доступа"]):::http
+    D -->|Да| F[("Сохранить язык в UserSettings.locale")]:::data
+    F --> G(["204 — язык сохранён"]):::http
+```
+
+Сервер ждёт атомарную запись в `UserSettings`. При первой записи настройки создаются с привязкой к пользователю. Недопустимое тело даёт 400, отклонение общей CSRF-защитой — 403. Для запроса действуют общие ограничения размера тела, формата и частоты запросов (413, 415, 429).
+
+[AccountController](../../../../src/endpoints/account/controllers/accountController/core/account.controller.ts) · [AccountService](../../../../src/endpoints/account/services/accountService/core/account.service.ts) · [DTO запроса](../../../../src/endpoints/account/services/accountService/dto/accountSettings.body.ts)
 
 <a id="put-avatar"></a>
 
@@ -70,32 +92,6 @@ flowchart TD
 После успешной записи `GET /account/whoami` возвращает `avatarUrl: null`. Подписчик использует прежнюю ссылку, которую вернула атомарная операция, и удаляет объект только для источника `storageKey`. Сбой удаления фиксируется в журнале, ответ остаётся 204. Карточки в поиске используют текущий источник аватара из MongoDB.
 
 **Технические подробности.** [AccountAvatarController](../../../../src/endpoints/account/controllers/accountAvatarController/core/accountAvatar.controller.ts) · [AccountAvatarService](../../../../src/endpoints/account/services/accountAvatarService/core/accountAvatar.service.ts) · [AccountAvatarEventsService](../../../../src/endpoints/account/services/accountAvatarEventsService/core/accountAvatarEvents.service.ts) · [AccountAvatarCleanupService](../../../../src/endpoints/account/services/accountAvatarCleanupService/core/accountAvatarCleanup.service.ts) · [Обработка изображений](../../../../agents/storage.md)
-
-<a id="library-continue"></a>
-
-## QUERY /account/library/continue
-
-Выбирает раздел «Продолжить просмотр» для текущего пользователя. Отправь `QUERY /account/library/continue` с access cookie, `Content-Type: application/json` и телом `{}` или `{"types":["movie","series"]}`. Пример успешного ответа — `200` с телом `{"status":"onHold"}` и заголовками `Cache-Control: no-store` и `Accept-Query: application/json`.
-
-`types` — необязательный массив в теле запроса. Допустимы `movie`, `series`, `animatedMovie`, `animatedSeries`, `animeSeries`, `animeMovie`, `game`. При отсутствии поля участвуют все типы. Если поле передано, массив должен содержать хотя бы одно значение. Дубликаты допустимы. Параметры строки запроса, неизвестные поля тела и неверный формат дают 400.
-
-```mermaid
-flowchart TD
-    accTitle: Выбор раздела «Продолжить просмотр»
-    accDescr: Проверить типы, JWT, пользователя и сессию, затем выбрать первый непустой статус по приоритету
-    A(["QUERY /account/library/continue"]):::http --> B["Проверить JSON-тело и access JWT"]:::action
-    B --> C[("Прочитать User и активную UserSession")]:::data
-    C --> D{"Пользователь и сессия найдены?"}
-    D -->|Нет| E(["401 — нет доступа"]):::http
-    D -->|Да| F[("Найти первый подходящий статус UserItem по данным Item")]:::data
-    F --> G(["200 — статус раздела или none"]):::http
-```
-
-Одна агрегация `UserItem` учитывает существующие `Item` с `deletedAt: null`, применяет фильтр типов и выбирает первый непустой статус в порядке `inProgress → onHold → planned`. Если совпадений нет, возвращается `{"status":"none"}`. Ответ не содержит карточек или полей пагинации. Чтения проходят без общей транзакции.
-
-Ошибки используют `{"error":{"code":"…","message":"…","details":null,"requestId":"…"}}`. Ошибки валидации DTO передают `{"errors":["…"]}` в `details`. Недействительная авторизация даёт `401 UNAUTHORIZED`, отклонение запроса общей проверкой CSRF — `403`, превышение лимита 100 запросов в минуту на IP — `429 TOO_MANY_REQUESTS` с `Retry-After`, необработанный сбой — `500 INTERNAL_ERROR`.
-
-**Технические подробности.** [AccountController.readLibraryContinue](../../../../src/endpoints/account/controllers/accountController/core/account.controller.ts) → [AccountService.readLibraryContinue](../../../../src/endpoints/account/services/accountService/core/account.service.ts) → [UserItemRepository.readLibraryContinueStatus](../../../../src/entities/userItem/services/userItemRepository/core/userItem.repository.ts). [Запрос](../../../../src/endpoints/account/services/accountService/dto/libraryContinue.body.ts) и [ответ](../../../../src/endpoints/account/services/accountService/dto/libraryContinue.response.ts).
 
 <a id="display-name"></a>
 
@@ -166,15 +162,15 @@ JWT проверяется до чтения. Пароли — минимум 8 
 
 <a id="request-setup"></a>
 
-## POST /account/credentials
+## POST /account/credentialSetup
 
-Начать привязку email и пароля к аккаунту, созданному по секретному коду. **Пример:** `POST /account/credentials`, `{"email":"reader@example.com","password":"example-password","accessCode":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`, access cookie. **Ответ:** 204 без тела после постановки письма в очередь.
+Начать привязку email и пароля к аккаунту, созданному по секретному коду. **Пример:** `POST /account/credentialSetup`, `{"email":"reader@example.com","password":"example-password","accessCode":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`, access cookie. **Ответ:** 204 без тела после постановки письма в очередь.
 
 ```mermaid
 flowchart TD
     accTitle: Запрос привязки email и пароля
     accDescr: Проверить кодовый аккаунт и свободный email, сохранить подтверждение в Redis и дождаться очереди письма без ожидания его доставки
-    A(["POST /account/credentials"]):::http --> B[("Прочитать User и активную UserSession")]:::data
+    A(["POST /account/credentialSetup"]):::http --> B[("Прочитать User и активную UserSession")]:::data
     B --> C["Проверить секретный код, свободный email и паузу повторной отправки"]:::action
     C --> D[("Сохранить подтверждение и cooldown — Redis")]:::data
     D --> Q{{"Добавить mail.send в очередь"}}:::queue
@@ -193,15 +189,15 @@ MongoDB-транзакции нет. MailService напрямую ожидает
 
 <a id="confirm-setup"></a>
 
-## PATCH /account/credentials
+## PATCH /account/credentialSetup
 
-Подтвердить привязку кодом из письма. **Пример:** `PATCH /account/credentials`, `{"code":"123456"}`, access cookie. **Ответ:** 204 без тела; текущие cookies и сессии сохраняются.
+Подтвердить привязку кодом из письма. **Пример:** `PATCH /account/credentialSetup`, `{"code":"123456"}`, access cookie. **Ответ:** 204 без тела; текущие cookies и сессии сохраняются.
 
 ```mermaid
 flowchart TD
     accTitle: Подтверждение email и пароля
     accDescr: Проверить доступ и кодовый аккаунт, атомарно погасить Redis-код, затем одной условной записью привязать email и пароль и отключить секретный код
-    A(["PATCH /account/credentials"]):::http --> B[("Проверить User и активную UserSession")]:::data
+    A(["PATCH /account/credentialSetup"]):::http --> B[("Проверить User и активную UserSession")]:::data
     B --> C[("Проверить и погасить подтверждение — Redis")]:::data
     C --> D[("Условно записать email и passwordHash, убрать accessCodeHash — User")]:::data
     D --> E(["204 — привязка завершена"]):::http
@@ -213,15 +209,15 @@ flowchart TD
 
 <a id="request-email"></a>
 
-## POST /account/email
+## POST /account/emailChange
 
-Запросить смену email у аккаунта с паролем. **Пример:** `POST /account/email`, `{"email":"new-reader@example.com","currentPassword":"example-password"}`, access cookie. **Ответ:** 204 без тела после постановки письма на новый email.
+Запросить смену email у аккаунта с паролем. **Пример:** `POST /account/emailChange`, `{"email":"new-reader@example.com","currentPassword":"example-password"}`, access cookie. **Ответ:** 204 без тела после постановки письма на новый email.
 
 ```mermaid
 flowchart TD
     accTitle: Запрос смены email
     accDescr: Проверить пароль и свободный email, сохранить подтверждение в Redis и поставить письмо на новый адрес, не ожидая фоновой доставки
-    A(["POST /account/email"]):::http --> B[("Прочитать User и активную UserSession")]:::data
+    A(["POST /account/emailChange"]):::http --> B[("Прочитать User и активную UserSession")]:::data
     B --> C["Проверить пароль, свободный email и cooldown"]:::action
     C --> D[("Сохранить подтверждение и cooldown — Redis")]:::data
     D --> Q{{"Добавить mail.send в очередь"}}:::queue
@@ -238,15 +234,15 @@ User должен иметь email и пароль — иначе 409; неве�
 
 <a id="confirm-email"></a>
 
-## PATCH /account/email
+## PATCH /account/emailChange
 
-Подтвердить новый адрес. **Пример:** `PATCH /account/email`, `{"code":"123456"}`, access cookie. **Ответ:** 204 без тела, без ротации cookies и удаления сессий.
+Подтвердить новый адрес. **Пример:** `PATCH /account/emailChange`, `{"code":"123456"}`, access cookie. **Ответ:** 204 без тела, без ротации cookies и удаления сессий.
 
 ```mermaid
 flowchart TD
     accTitle: Подтверждение нового email
     accDescr: Проверить активный аккаунт, погасить код в Redis и условно заменить email у User с прежними email и passwordHash
-    A(["PATCH /account/email"]):::http --> B[("Проверить User и активную UserSession")]:::data
+    A(["PATCH /account/emailChange"]):::http --> B[("Проверить User и активную UserSession")]:::data
     B --> C[("Проверить и погасить подтверждение — Redis")]:::data
     C --> D[("Условно заменить email — User")]:::data
     D --> E(["204 — email изменён"]):::http

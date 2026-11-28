@@ -2,13 +2,20 @@
 
 <a id="home-feed"></a>
 
-## GET /home/feed
+## QUERY /home/feed
 
-Публичный запрос без тела и параметров. Cookie и авторизация не влияют на результат. Ответ `200` содержит `dailyFeedDate` в формате `YYYY-MM-DD` и массив `blocks` в порядке показа. День начинается в 03:00 по `Europe/Moscow`. Заголовок `Cache-Control: no-store`.
+Отправь JSON-объект с `Content-Type: application/json`. Для ленты без фильтра используй `{}`. Access cookie необязательна. Ответ `200` содержит `dailyFeedDate` в формате `YYYY-MM-DD`, `libraryContinueStatus` и массив `blocks` в порядке показа. День начинается в 03:00 по `Europe/Moscow`. Заголовки ответа — `Cache-Control: no-store` и `Accept-Query: application/json`.
+
+Необязательный объект `types` использует те же значения и правила, что [фильтр типов в библиотеке](userItems.md#user-library). Условия `allOf`, `anyOf` и `noneOf` применяются одновременно к одному типу произведения. При отсутствии поля или при `"types": {}` учитываются все типы. Значение `null`, массив вместо объекта, неизвестные поля и параметры строки запроса дают `400`.
+
+`{"types":{"allOf":["movie"],"anyOf":["movie","game"],"noneOf":["series"]}}` допускает фильмы. Если в `noneOf` указать `movie`, совпадений не будет.
+
+При действующей access cookie, активной сессии и существующем пользователе поле `libraryContinueStatus` содержит первый подходящий статус в порядке `inProgress → onHold → planned` или `"none"`. Учитываются записи пользователя с существующим неудалённым произведением подходящего типа. Для гостя, в том числе с недействительной cookie, поле равно `null`. Фильтр применяется к статусу библиотеки, а блоки ленты выбираются по общим правилам дня.
 
 ```json
 {
   "dailyFeedDate": "2026-11-19",
+  "libraryContinueStatus": "onHold",
   "blocks": [
     {
       "type": "fact",
@@ -28,10 +35,23 @@
 ```mermaid
 flowchart TD
     accTitle: Подготовка и чтение дневной ленты
-    accDescr: Крон и запрос используют общий список идентификаторов в Redis. Запрос пакетно читает актуальные факты и их авторов из MongoDB.
-    A(["GET /home/feed"]):::http --> G{"Лимит запросов"}:::action
+    accDescr: Запрос определяет статус личной библиотеки и читает общий список блоков. Крон подготавливает общий список.
+    A(["QUERY /home/feed"]):::http --> G{"Лимит запросов"}:::action
     G -->|Превышен| L(["429"]):::http
-    G -->|Допущен| B["Вычислить дату дня ленты"]:::action
+    G -->|Допущен| Q["Проверить JSON и фильтр типов"]:::action
+    Q -->|Ошибка| W(["400"]):::http
+    Q -->|Тело принято| T{"Access JWT действителен?"}:::action
+    T -->|Нет| N["Статус null"]:::action
+    T -->|Да| J[("Прочитать User и активную UserSession")]:::data
+    J --> K{"Пользователь и сессия найдены?"}:::action
+    K -->|Нет| N
+    K -->|Да| O{"Какие типы проходят фильтр?"}:::action
+    O -->|Ни одного| ST["Статус none"]:::action
+    O -->|Есть допустимые типы| LS[("Найти первый статус UserItem среди видимых Item")]:::data
+    LS -->|Совпадений нет| ST
+    LS -->|Есть совпадение| B
+    ST --> B
+    N --> B["Вычислить дату дня ленты"]:::action
     C["Крон в 03:00 по Москве"]:::action --> B
     B --> D[("Прочитать ключ дня в Redis")]:::data
     D -->|Ключ существует| S{"Кто читает список?"}:::action
@@ -47,12 +67,14 @@ flowchart TD
     I -->|Нет| M["Собрать ответ в дневном порядке"]:::action
     U -->|Нет| M
     V --> M
-    M --> R(["200"]):::http
+    M --> R(["200 с лентой и статусом библиотеки"]):::http
     D -->|Сбой| X["Для запроса вернуть 500, для крона записать ошибку"]:::action
     E -->|Сбой| X
     H -->|Сбой| X
     P -->|Сбой| Y(["500"]):::http
     V -->|Сбой| Y
+    J -->|Сбой| Y
+    LS -->|Сбой| Y
 ```
 
 Порядок полного набора — факт → 3 коллекции → факт → 6 коллекций → факт → 6 коллекций. Недостающие позиции пропускаются. У блока `fact` идентификатор передаётся в поле `factId`, у блока `collection` — в поле `collectionId`. Идентификаторы представлены строками Mongo ObjectId в нижнем регистре и уникальны в пределах своего типа и дня. Теговые подборки сайта участвуют, пока у них есть хотя бы один неудалённый Item в существующей группе.
@@ -63,35 +85,34 @@ flowchart TD
 
 Главная хранит массив до обновления страницы и показывает факты из него. Состав коллекции догружается по `collectionId`. Если чтение состава вернуло `404` либо коллекция скрылась или осталась без видимых Item, главная пропускает её.
 
-[HomeController](../../../../src/endpoints/home/controllers/homeController/core/home.controller.ts) · [HomeFeedService](../../../../src/endpoints/home/services/homeFeedService/core/homeFeed.service.ts) · [CacheService](../../../../src/infrastructure/cache/services/cacheService/core/cache.service.ts)
+[HomeController](../../../../src/endpoints/home/controllers/homeController/core/home.controller.ts) · [HomeFeedService](../../../../src/endpoints/home/services/homeFeedService/core/homeFeed.service.ts) · [UserItemRepository](../../../../src/entities/userItem/services/userItemRepository/core/userItem.repository.ts) · [CacheService](../../../../src/infrastructure/cache/services/cacheService/core/cache.service.ts)
 
 <a id="recommendations"></a>
 
-## QUERY /recommendations
+## QUERY /item/recommendations
 
 Запрос для вошедшего пользователя. Параметров пути и строки запроса нет. Нужны cookie `__Host-accessToken`, `Content-Type: application/json` и JSON-объект. Тело `{}` запрашивает первые 20 рекомендаций вне библиотеки.
 
-| Поле              | Правила                                                                                                                                                                                                                                                                                      |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cursor`          | Необязательная строка длиной 1–256 символов. Без неё формируется список                                                                                                                                                                                                                      |
-| `limit`           | Необязательное целое из `10`, `20`, `50`, по умолчанию `20`                                                                                                                                                                                                                                  |
-| `filter.types`    | 1–7 уникальных значений: `movie`, `series`, `animatedMovie`, `animatedSeries`, `animeSeries`, `animeMovie`, `game`. По умолчанию все типы                                                                                                                                                    |
-| `filter.tags`     | 0–10 групп. Каждая содержит необязательные массивы `allOf`, `anyOf`, `noneOf` по 1–100 ObjectId, уникальных без учёта регистра. Условия и группы соединяются через И. Пустая группа условий не добавляет, отсутствующий тег не считается назначенным                                         |
-| `filter.statuses` | Необязательные массивы `allOf`, `anyOf`, `noneOf` по 1–6 уникальных значений из `outside`, `planned`, `inProgress`, `onHold`, `completed`, `dropped`. Условия проверяются по одному статусу. Отсутствие объекта означает `{"anyOf":["outside"]}`, пустой объект разрешает все шесть значений |
+| Поле       | Правила                                                                                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cursor`   | Строка длиной 1–256 символов. Без неё формируется новый список                                                                                                                                               |
+| `types`    | По 1–7 уникальных значений на условие. Доступны `movie`, `series`, `animatedMovie`, `animatedSeries`, `animeSeries`, `animeMovie`, `game`. Без поля или с `{}` разрешены все типы                            |
+| `statuses` | По 1–6 уникальных значений на условие. Доступны `outside`, `planned`, `inProgress`, `onHold`, `completed`, `dropped`. Без поля действует `{"anyOf":["outside"]}`. Пустой объект разрешает все шесть значений |
+| `tags`     | По 1–100 строковых ObjectId на условие, уникальных без учёта регистра. Без поля или с `{}` фильтрация по тегам не применяется                                                                                |
 
-`filter` и все перечисленные поля необязательны. Явный `null` и неизвестные поля запрещены. Без `filter.tags` фильтрация по тегам не применяется. Для `allOf`, `anyOf` и `noneOf` используйте значения `items[].tagId` из [QUERY /tags](#tags).
+Все поля необязательны. Явный `null` и неизвестные поля дают `400`. Объекты фильтров принимают массивы `allOf`, `anyOf` и `noneOf`. Переданные условия действуют одновременно. Условия `types` и `statuses` проверяются по единственному типу и статусу произведения. Для `tags` используется набор назначенных тегов, а отсутствующий в справочнике тег считается неназначенным. Идентификаторы тегов берутся из `items[].tagId` ответа [QUERY /tags](#tags).
 
-На главной включённый переключатель личных фильтров передаётся через `filter.statuses: {"noneOf":["completed","dropped"]}`, выключенный — через `filter.statuses: {}`. При любом значении исключаются `blocked`, действующие `skipped`, удалённые произведения, глобальные запреты и запреты для страны сессии. Просроченный `skipped` считается `outside`. Гость блок рекомендаций не запрашивает.
+На главной включённый переключатель личных фильтров передаётся через `statuses: {"noneOf":["completed","dropped"]}`, выключенный — через `statuses: {}`. При любом значении исключаются `blocked`, действующие `skipped`, удалённые произведения, глобальные запреты и запреты для страны сессии. Просроченный `skipped` считается `outside`. Гость блок рекомендаций не запрашивает.
 
-Запрос без курсора собирает список по актуальным записям пользователя. Восстановление после `410` с фильтром `filter.statuses: {"anyOf":["outside"]}` описано в [интеграции Пика](../pages/pick.md#получение-кандидатов).
+Запрос без курсора собирает список по актуальным записям пользователя. Восстановление после `410` с фильтром `statuses: {"anyOf":["outside"]}` описано в [интеграции Пика](../pages/pick.md#получение-кандидатов).
 
 ```http
-QUERY /recommendations HTTP/1.1
+QUERY /item/recommendations HTTP/1.1
 Host: api.example.com
 Cookie: __Host-accessToken=<JWT>
 Content-Type: application/json
 
-{"limit":10,"filter":{"types":["movie","series"],"statuses":{"noneOf":["completed","dropped"]}}}
+{"types":{"anyOf":["movie","series"]},"statuses":{"noneOf":["completed","dropped"]}}
 ```
 
 ```json
@@ -103,24 +124,22 @@ Content-Type: application/json
       "title": { "ru": "После дождя", "en": null },
       "posterUrl": null,
       "ratingAverage": 8.2,
-      "userRating": null,
-      "userStatus": "planned"
+      "viewer": { "status": "planned", "rating": null }
     }
   ],
-  "count": 1,
   "nextCursor": null
 }
 ```
 
-Ответ `200` отправляется с `Cache-Control: no-store` и `Accept-Query: application/json`. Все поля примера обязательны. `itemId` — ObjectId произведения в виде строки. `title.ru` и `title.en` — строки или `null`. В `posterUrl` возвращается URL первого постера, для которого удалось разрешить URL, в порядке хранения, или `null`. Поле `ratingAverage` вычисляется по [формуле общего рейтинга](../readme.md#item-rating) для каждой страницы. Оба поля, `ratingAverage` и личная оценка `userRating`, допускают `null`. Личная оценка целая, обе оценки находятся в диапазоне 1–10. `userStatus` — один из пяти библиотечных статусов или `null` для `outside`.
+Ответ `200` отправляется с `Cache-Control: no-store` и `Accept-Query: application/json`. Все поля примера обязательны. `itemId` — ObjectId произведения в виде строки. `title.ru` и `title.en` — строки или `null`. В `posterUrl` возвращается URL первого постера, для которого удалось разрешить URL, в порядке хранения, или `null`. Поле `ratingAverage` вычисляется по [формуле общего рейтинга](../readme.md#item-rating) для каждой страницы. Оценки `ratingAverage` и `viewer.rating` находятся в диапазоне 1–10 и допускают `null`. Личная оценка целая. `viewer.status` содержит один из пяти библиотечных статусов или `null` для `outside`.
 
-`count` равен длине текущего массива `items`. `nextCursor` — строка или `null`. Для продолжения передайте курсор с теми же фильтрами и лимитом. Снимок ID хранится в Redis 10 минут без продления, курсор привязан к пользователю, стране и условиям. Каждая порция перечитывает актуальные карточки и применяет фильтры к фиксированному отрезку списка. Даже при `count: 0` курсор может указывать на следующую порцию. Конец выдачи определяется по `nextCursor: null`.
+Сервер читает порции по 20 позиций. Для продолжения передайте `nextCursor` в поле `cursor` с теми же фильтрами. Снимок ID хранится в Redis 10 минут без продления, курсор привязан к пользователю, стране и условиям. Каждая порция перечитывает актуальные карточки и применяет фильтры к фиксированному отрезку списка. Даже при пустом массиве `items` курсор может указывать на следующую порцию. Конец выдачи определяется по `nextCursor: null`.
 
 ```mermaid
 flowchart TD
     accTitle: Прочитать страницу рекомендаций
     accDescr: Проверить сессию, сформировать или продолжить снимок и перечитать доступные карточки
-    A(["QUERY /recommendations"]):::http --> B["Проверить JSON и действующую сессию"]:::action
+    A(["QUERY /item/recommendations"]):::http --> B["Проверить JSON и действующую сессию"]:::action
     B -->|Неверный запрос или сессия| C(["400 или 401"]):::http
     B --> D{"Есть курсор?"}:::action
     D -->|Да| E["Проверить курсор"]:::action
@@ -137,7 +156,7 @@ flowchart TD
     V --> W
     W --> K{"Первая страница?"}:::action
     K -->|Да| L[("Сохранить снимок на 10 минут — Redis")]:::data
-    L --> M(["200 — items, count, nextCursor"]):::http
+    L --> M(["200 — items, nextCursor"]):::http
     K -->|Нет| M
 ```
 
@@ -147,28 +166,27 @@ flowchart TD
 
 <a id="item"></a>
 
-## GET /items/:id
+## GET /item/:itemId
 
-Публичное чтение карточки произведения по ObjectId из 24 шестнадцатеричных символов. Доступно гостю. Тела запроса и параметров строки запроса нет.
+Публичное чтение карточки произведения по ObjectId из 24 шестнадцатеричных символов. Тела запроса и параметров строки запроса нет. Cookie `__Host-accessToken` можно передать для получения личной записи. Все успешные ответы содержат `Cache-Control: no-store`.
 
 ```http
-GET /items/655f2ab09e1c427b40f604a1 HTTP/1.1
+GET /item/655f2ab09e1c427b40f604a1 HTTP/1.1
 Host: api.example.com
 Accept: application/json
 ```
 
 ```json
 {
-  "itemId": "655f2ab09e1c427b40f604a1",
   "type": "game",
   "title": { "ru": "После дождя", "en": null },
   "description": { "ru": null, "en": null },
   "aliases": [],
-  "media": [
-    { "src": "https://example.com/poster.webp", "type": "poster", "language": "ru" },
-    { "src": "https://example.com/frame.webp", "type": "screenshot", "language": null },
-    { "src": "https://example.com/trailer.mp4", "type": "trailer", "language": null }
-  ],
+  "media": {
+    "posterUrls": ["https://example.com/poster.webp"],
+    "screenshotUrls": ["https://example.com/frame.webp"],
+    "trailerUrls": ["https://example.com/trailer.mp4"]
+  },
   "tags": [
     {
       "tagId": "655f2ab09e1c427b40f604a2",
@@ -179,12 +197,10 @@ Accept: application/json
   ],
   "relations": [
     {
-      "item": {
-        "itemId": "655f2ab09e1c427b40f604a3",
-        "type": "game",
-        "title": { "ru": "До дождя", "en": null },
-        "posterUrl": null
-      },
+      "itemId": "655f2ab09e1c427b40f604a3",
+      "type": "game",
+      "title": { "ru": "До дождя", "en": null },
+      "posterUrl": null,
       "role": {
         "roleId": "655f2ab09e1c427b40f604a4",
         "key": "prequel",
@@ -192,7 +208,7 @@ Accept: application/json
       }
     }
   ],
-  "stats": {
+  "summary": {
     "ratingAverage": null,
     "ratingsCount": 0,
     "favoritesCount": 0,
@@ -206,17 +222,43 @@ Accept: application/json
   },
   "releaseDate": "2026-11-20T00:00:00.000Z",
   "ageRestriction": "18++",
-  "movie": null,
-  "series": null,
-  "game": { "mainStoryDuration": 480, "fullCompletionDuration": null }
+  "details": {
+    "movie": null,
+    "series": null,
+    "game": { "mainStoryDuration": 480, "fullCompletionDuration": null }
+  }
 }
 ```
+
+При действующей access-cookie карточка содержит поле `viewer`. Пример значения поля:
+
+```json
+{
+  "userItemId": "655f2ab09e1c427b40f604a2",
+  "status": "inProgress",
+  "rating": null,
+  "isFavorite": true,
+  "note": null,
+  "attempts": [
+    {
+      "attemptId": "655f2ab09e1c427b40f604a3",
+      "isCompleted": false,
+      "progress": 30,
+      "unit": "minute",
+      "startedAt": null,
+      "completedAt": null
+    }
+  ]
+}
+```
+
+Без актуальной записи, в том числе при истёкшем пропуске, возвращается `viewer: null`. У гостя поля `viewer` нет. Форматы попыток и правила редактирования описаны в [контракте библиотеки](../contracts/librarySpec.md#личная-запись-по-id-произведения).
 
 ```mermaid
 flowchart TD
     accTitle: Прочитать карточку произведения
-    accDescr: Проверить лимит и ID, прочитать Item, его статистику, прямые теги и связи, вернуть публичную карточку
-    A(["GET /items/:id"]):::http --> B["Проверить лимит запросов"]:::action
+    accDescr: Проверить лимит и ID, прочитать Item, его статистику, прямые теги и связи, а при переданной cookie проверить сессию и прочитать личную запись
+    A(["GET /item/:itemId"]):::http --> B["Проверить лимит запросов"]:::action
     B -->|Лимит превышен| C(["429 — Retry-After"]):::http
     B --> D["Проверить и преобразовать ObjectId"]:::action
     D -->|Неверный ID| E(["400"]):::http
@@ -225,7 +267,15 @@ flowchart TD
     F -->|Документ найден| H[("Прочитать TagItem и Tag — MongoDB")]:::data
     F -->|Документ найден| I[("Прочитать ItemRelation, связанные Item и Relation — MongoDB")]:::data
     F -->|Документ найден| L[("Прочитать ItemStats и среднее сайта — MongoDB")]:::data
-    H --> J(["200 — публичная карточка"]):::http
+    F -->|Документ найден| V{"Передана access-cookie?"}:::decision
+    V -->|Нет| J["Собрать карточку после завершения всех чтений"]:::action
+    V -->|Да| S[("Проверить JWT и прочитать UserSession и User")]:::data
+    S -->|Сессия недействительна| U(["401"]):::http
+    S -->|Сессия действует| P[("Прочитать актуальный UserItem владельца — MongoDB")]:::data
+    P -->|Найден, viewer с попытками| J
+    P -->|Отсутствует, viewer равен null| J
+    H --> J
+    J --> O(["200 — Cache-Control: no-store"]):::http
     I --> J
     L --> R["Вычислить общий рейтинг"]:::action
     R --> J
@@ -234,77 +284,24 @@ flowchart TD
     H -->|Сбой MongoDB| K
     I -->|Сбой MongoDB| K
     L -->|Сбой MongoDB| K
+    S -->|Сбой MongoDB| K
+    P -->|Сбой MongoDB| K
 ```
 
-Ответ содержит все поля [контракта ITEM-01](../../todos/catalog/itemDetails.md). Поле `stats.ratingAverage` вычисляется по [формуле общего рейтинга](../readme.md#item-rating). Корневое поле `media` содержит постеры, кадры и трейлеры. В компактной карточке `relations[].item` поле `posterUrl` содержит URL первого доступного постера в порядке хранения или `null`. Связи читаются в обе стороны. Имя роли берётся со стороны связанного произведения и подставляется отдельно для каждого языка.
+Ответ содержит все поля [контракта ITEM-01](../../todos/catalog/itemDetails.md). Поле `summary.ratingAverage` вычисляется по [формуле общего рейтинга](../readme.md#item-rating). В `media` всегда присутствуют массивы `posterUrls`, `screenshotUrls` и `trailerUrls` со строками URL в порядке хранения внутри каждого типа. В элементе `relations[]` поле `posterUrl` содержит URL первого доступного постера в порядке хранения или `null`. Связи читаются в обе стороны. Имя роли берётся со стороны связанного произведения и подставляется отдельно для каждого языка.
 
-**Ошибки.** `400 BAD_REQUEST` — неверный `id`, `404 NOT_FOUND` — произведение отсутствует или удалено, `429 TOO_MANY_REQUESTS` — превышен общий лимит запросов, `500 INTERNAL_ERROR` — необработанный сбой. `Retry-After` при `429` указывает время ожидания в секундах. Ошибки используют общий формат `{error: {code, message, details, requestId}}`.
+**Ошибки.** `400 BAD_REQUEST` — неверный `itemId`, `401 UNAUTHORIZED` — недействительная access-cookie или сессия, `404 NOT_FOUND` — произведение отсутствует или удалено, `429 TOO_MANY_REQUESTS` — превышен общий лимит запросов, `500 INTERNAL_ERROR` — необработанный сбой. `Retry-After` при `429` указывает время ожидания в секундах. Ошибки используют общий формат `{error: {code, message, details, requestId}}`.
 
-[Контроллер](../../../../src/endpoints/item/controllers/itemController/core/item.controller.ts) · [Сервис](../../../../src/endpoints/item/services/itemService/core/item.service.ts)
-
-<a id="item-user"></a>
-
-## GET /items/:id/user
-
-Прочитать актуальную запись владельца сессии по ObjectId произведения. Нужна cookie `__Host-accessToken`. Ответ `200` передаётся с `Cache-Control: no-store`.
-
-```http
-GET /items/655f2ab09e1c427b40f604a1/user HTTP/1.1
-Host: api.example.com
-Accept: application/json
-Cookie: __Host-accessToken=<access-token>
-```
-
-```json
-{
-  "entry": {
-    "userItemId": "655f2ab09e1c427b40f604a2",
-    "status": "inProgress",
-    "rating": null,
-    "isFavorite": true,
-    "note": null,
-    "attempts": [
-      {
-        "attemptId": "655f2ab09e1c427b40f604a3",
-        "isCompleted": false,
-        "progress": 30,
-        "unit": "minute",
-        "startedAt": null,
-        "completedAt": null
-      }
-    ]
-  }
-}
-```
-
-```mermaid
-flowchart TD
-    accTitle: Прочитать личную запись произведения
-    accDescr: Проверить ID и сессию, найти неудалённое произведение и вернуть актуальную запись владельца
-    A(["GET /items/:id/user"]):::http --> B["Проверить лимит запросов и ObjectId"]:::action
-    B -->|Лимит превышен| C(["429 — Retry-After"]):::http
-    B -->|Неверный ID| D(["400"]):::http
-    B --> E[("Проверить JWT и прочитать UserSession и User")]:::data
-    E -->|Сессия недействительна| F(["401"]):::http
-    E --> G[("Найти неудалённый Item — MongoDB")]:::data
-    G -->|Не найден| H(["404"]):::http
-    G --> I[("Прочитать актуальный UserItem владельца — MongoDB")]:::data
-    I -->|Найден| J(["200 — entry с попытками"]):::http
-    I -->|Отсутствует или пропуск истёк| K(["200 — entry: null"]):::http
-```
-
-Возвращаются пять обычных статусов, `blocked` и `skipped` с `expiresAt` строго позже текущего времени. Если актуальной записи нет, ответ — `{"entry":null}`. Необработанный сбой даёт `500`. Форматы попыток и правила редактирования описаны в [контракте библиотеки](../contracts/librarySpec.md#личная-запись-по-id-произведения).
-
-[Контроллер](../../../../src/endpoints/item/controllers/itemController/core/item.controller.ts) · [Сервис библиотеки](../../../../src/endpoints/userItem/services/userItemService/core/userItem.service.ts)
+[Контроллер](../../../../src/endpoints/item/controllers/itemController/core/item.controller.ts) · [Сервис](../../../../src/endpoints/item/services/itemService/core/item.service.ts) · [Сервис библиотеки](../../../../src/endpoints/userItem/services/userItemService/core/userItem.service.ts)
 
 <a id="fact"></a>
 
-## GET /facts/:id
+## GET /facts/random
 
-Публичное чтение одного факта. Параметр `id` обязателен и содержит ровно 24 шестнадцатеричных символа в любом регистре. Query-параметров, тела, авторизации и пагинации нет.
+Публичный маршрут для [страницы настроек](../pages/settings.md). Каждый запрос заново выбирает один случайный факт из MongoDB. Последовательные запросы могут вернуть один и тот же факт. Запрос не требует авторизации, параметров или тела. Ответы `200` и `404` содержат `Cache-Control: no-store`.
 
 ```http
-GET /facts/655f2ab09e1c427b40f604a1 HTTP/1.1
+GET /facts/random HTTP/1.1
 Host: api.example.com
 Accept: application/json
 ```
@@ -314,21 +311,19 @@ HTTP/1.1 200 OK
 Content-Type: application/json
 Cache-Control: no-store
 
-{"factId":"655f2ab09e1c427b40f604a1","text":{"ru":"Первый показ прошёл в Париже","en":null},"author":{"userId":"655f2ab09e1c427b40f604a2","displayName":"Анна","avatarUrl":"https://cdn.example.com/avatars/anna.webp"}}
+{"factId":"655f2ab09e1c427b40f604a1","text":{"ru":"Первый показ прошёл в Париже","en":null},"author":{"userId":"655f2ab09e1c427b40f604a2","username":"orbitfan","displayName":"Анна","avatarUrl":"https://cdn.example.com/avatars/anna.webp"}}
 ```
 
-В ответе обязательны `factId` в нижнем регистре, объект `text` с обоими ключами `ru` и `en` и поле `author`. Каждый перевод имеет тип `string | null`. Как и в [дневной ленте](catalog.md#home-feed), объект автора содержит `userId` в нижнем регистре, строку `displayName` и публичный URL в `avatarUrl` или `null`, если аватар отсутствует. Если у факта нет ссылки на автора или пользователь по ней не найден, `author` равен `null`.
+В ответе обязательны `factId` в нижнем регистре, объект `text` с обоими ключами `ru` и `en` и поле `author`. Каждый перевод имеет тип `string | null`. Объект автора содержит `userId` в нижнем регистре, строки `username` и `displayName` и публичный URL в `avatarUrl` или `null`, если аватар отсутствует. Если у факта нет ссылки на автора или пользователь по ней не найден, `author` равен `null`.
 
 ```mermaid
 flowchart TD
-    accTitle: Прочитать факт по ID
-    accDescr: Проверить лимит и ID, прочитать факт и при наличии ссылки найти пользователя для публичных данных автора
-    A(["GET /facts/:id"]):::http --> B["Проверить лимит запросов"]:::action
+    accTitle: Получить случайный факт
+    accDescr: Проверить лимит, выбрать случайный факт и при наличии ссылки найти пользователя для публичных данных автора
+    A(["GET /facts/random"]):::http --> B["Проверить лимит запросов"]:::action
     B -->|Лимит превышен| C(["429 — Retry-After"]):::http
-    B -->|Запрос разрешён| D["Проверить и преобразовать ObjectId"]:::action
-    D -->|Неверный ID| E(["400"]):::http
-    D -->|Валидный ID| F[("Прочитать Fact по _id — MongoDB")]:::data
-    F -->|Документ отсутствует| G(["404"]):::http
+    B -->|Запрос разрешён| F[("Выбрать случайный Fact — MongoDB")]:::data
+    F -->|Нет доступных фактов| G(["404"]):::http
     F -->|Факт без ссылки на автора| H(["200 — FactResponseDto"]):::http
     F -->|Есть ссылка на автора| J[("Прочитать User по _id — MongoDB")]:::data
     J -->|Пользователь отсутствует| H
@@ -339,7 +334,7 @@ flowchart TD
     J -->|Сбой MongoDB| I
 ```
 
-**Ошибки.** `400 BAD_REQUEST` — неверный формат `id`, `404 NOT_FOUND` — факт отсутствует, `429 TOO_MANY_REQUESTS` — сработало общее ограничение 100 запросов за 60 секунд на маршрут и ключ IP, `500 INTERNAL_ERROR` — необработанный сбой. При `429` заголовок `Retry-After` содержит время ожидания в секундах. Для этих ошибок `details` равен `null`.
+**Ошибки.** `404 NOT_FOUND` — нет доступных фактов, `429 TOO_MANY_REQUESTS` — сработало общее ограничение 100 запросов за 60 секунд на маршрут и ключ IP, `500 INTERNAL_ERROR` — необработанный сбой. При `429` заголовок `Retry-After` содержит время ожидания в секундах. Для этих ошибок `details` равен `null`.
 
 ```json
 {
@@ -352,7 +347,7 @@ flowchart TD
 }
 ```
 
-**Дневная лента.** Блок `fact` уже содержит текст и данные автора. Для отдельного чтения факта клиент может передать `factId` из блока.
+Блок `fact` дневной ленты уже содержит текст и данные автора.
 
 **Исходники:** [FactController](../../../../src/endpoints/fact/controllers/factController/core/fact.controller.ts), [FactService](../../../../src/endpoints/fact/services/factService/core/fact.service.ts), [FactRepository](../../../../src/entities/fact/services/factRepository/core/fact.repository.ts).
 
@@ -360,7 +355,7 @@ flowchart TD
 
 ## QUERY /tags
 
-Публичный запрос с JSON-телом. Первая порция жанров и поджанров запрашивается как `{"groups":[{"anyOf":["genre","subgenre"]}],"limit":20}`.
+Публичный запрос с JSON-телом. Первую страницу жанров и поджанров можно запросить как `{"groups":[{"anyOf":["genre","subgenre"]}]}`. Сервер возвращает до 30 тегов на страницу.
 
 ```mermaid
 flowchart TD
@@ -392,9 +387,9 @@ flowchart TD
 
 Найти произведения, пользователей и коллекции, применить фильтры каталога или получить новинки и популярное на главной.
 
-Пример тела запроса — `{"search":"космос","limit":10,"items":{"sort":"rating","direction":"desc"}}`. Ответ `200` содержит массивы `items`, `collections`, `users` и `nextCursor` (строка или `null`). Заголовки `Cache-Control: no-store` и `Accept-Query: application/json`.
+Пример тела запроса — `{"search":"космос","sorting":{"sort":"rating","direction":"desc"}}`. Ответ `200` содержит массивы `items`, `collections`, `users` и `nextCursor` (строка или `null`). При этой сортировке `users` пуст. Заголовки `Cache-Control: no-store` и `Accept-Query: application/json`.
 
-Для произведений доступны сортировка по релевантности, дате выхода, дате последнего релиза и рейтингу. В текстовом поиске участвуют основные и альтернативные названия. [Параметры поиска](../contracts/searchSpec.md#search).
+Корневые `sorting` и `entities` вместе определяют активные группы. В текстовом поиске произведений участвуют основные и альтернативные названия. [Матрица сортировок](../contracts/searchSpec.md#сортировка).
 
 Карточки содержат `itemId`, `collectionId` или `userId` в зависимости от группы. `items[].posterUrl` и `collections[].posterUrl` содержат URL первого доступного постера в порядке хранения или `null`. У пользователя и автора коллекции URL аватара возвращается в `avatarUrl`, а ID — в `userId`. [Пример ответа](../contracts/searchSpec.md#search-response).
 
@@ -404,7 +399,8 @@ flowchart TD
     accDescr: Проверить запрос, зрителя и курсор, найти публичные совпадения и дополнить карточки отобранной порции
     A(["QUERY /search + JSON"]):::http --> B["Проверить тело, фильтры и сортировку"]:::action
     B -->|Не прошли проверку| Bad(["400"]):::http
-    B --> V{"Передана access-cookie?"}:::action
+    B --> M["Пересечь entities с поддержкой выбранной сортировки"]:::action
+    M --> V{"Передана access-cookie?"}:::action
     V -->|Да| S[("Проверить JWT, прочитать UserSession и User")]:::data
     S -->|Сессия недействительна| U(["401"]):::http
     S -->|Зритель установлен| K["Проверить курсор"]:::action
@@ -415,7 +411,7 @@ flowchart TD
     C -->|Да| D[("Прочитать отметку синхронизации — Redis")]:::data
     D --> E{"Индекс подготовлен?"}:::action
     E -->|Нет| F(["503 — поиск пока недоступен"]):::http
-    E -->|Да| G[/"Применить индексные условия, включая ID тегов произведения и группу тега коллекции, и найти ID — Meilisearch"/]:::external
+    E -->|Да| G[/"Применить фильтры и сортировку в Meilisearch, получить ID и рейтинги коллекций для сортировки rating"/]:::external
     G --> H[("Прочитать актуальные публичные карточки — MongoDB")]:::data
     H --> P["Отобрать порции в порядке совпадений"]:::action
     P --> T[("Пакетно прочитать статистику, авторов и актуальные UserItem зрителя для отобранных карточек")]:::data
@@ -425,16 +421,14 @@ flowchart TD
     T -->|Сбой чтения| F
 ```
 
-**Проверки и данные.** Тело — JSON-объект с известными полями. Необязательный `search` содержит 1–200 символов после обрезки пробелов. Главная выбирает только Item через `items.entities` и опускает текст. Лимит на группу — 10, 20 или 50, по умолчанию 20. Курсор хранит позиции групп и привязан к публичным условиям. Для карточек отобранных произведений сервер возвращает `viewer` с актуальной личной записью или `null`. Для новинок фиксируется время первой страницы. Обратная релевантность ранжирует совпадения после пакетного прохода индекса.
-
-Для жанровых коллекций передайте `{"items":{"entities":{"anyOf":["collections"]}},"collections":{"tagGroups":{"anyOf":["genre","subgenre"]}}}`. Индекс отбирает коллекции по группе связанного `Collection.tag` до пагинации. Для следующей порции сохраните фильтр и передайте `nextCursor`.
+**Проверки и данные.** Тело — JSON-объект с известными полями. Необязательный `search` содержит 1–200 символов после обрезки пробелов. Главная выбирает только Item через `entities` и опускает текст. На страницу возвращается до 10 карточек на группу. Курсор хранит позиции групп и привязан к публичным условиям. Для карточек произведений сервер возвращает `viewer` со статусом и личной оценкой или `null`. При сортировке коллекций по рейтингу отображаются рейтинг и число голосов из той же записи индекса. Для новинок фиксируется время первой страницы. Обратная релевантность ранжирует совпадения после пакетного прохода индекса.
 
 **Границы и ошибки.** Глубина ограничена 10 000 кандидатами на группу. Для новинок и рейтинга Item без текста до выбора страницы проверяются до 200 кандидатов на группу. Короткая или пустая порция может иметь курсор продолжения. Ошибки `400` относятся к телу, фильтрам и курсору, `401` — к недействительным учётным данным, `503` — к готовности индекса или сбою Redis, Meilisearch либо MongoDB. Действуют общие `403` и `429`.
 
 <details>
 <summary>Технические подробности и исходники</summary>
 
-[SearchController.search](../../../../src/endpoints/search/controllers/searchController/core/search.controller.ts) → [SearchBodyInterceptor](../../../../src/endpoints/search/services/searchBodyInterceptor/core/searchBody.interceptor.ts) и [DTO](../../../../src/endpoints/search/services/siteSearchService/dto/search.body.ts) → [SiteSearchService.search/readGroupPage](../../../../src/endpoints/search/services/siteSearchService/core/siteSearch.service.ts). Сервис переиспользует [AuthService](../../../../src/endpoints/auth/services/authService/core/auth.service.ts), CacheService, CursorService, [SearchService.search/iterateMatches](../../../../src/infrastructure/search/services/searchService/core/search.service.ts) и репозитории сущностей. Индексы `site_items`, `site_users`, `site_collections`. Отметка готовности `siteSearch:checkpoint:v7`. [Подробный контракт](../contracts/searchSpec.md#search).
+[SearchController.search](../../../../src/endpoints/search/controllers/searchController/core/search.controller.ts) → [SearchBodyInterceptor](../../../../src/endpoints/search/services/searchBodyInterceptor/core/searchBody.interceptor.ts) и [DTO](../../../../src/endpoints/search/services/siteSearchService/dto/search.body.ts) → [SiteSearchService.search/readGroupPage](../../../../src/endpoints/search/services/siteSearchService/core/siteSearch.service.ts). Сервис переиспользует [AuthService](../../../../src/endpoints/auth/services/authService/core/auth.service.ts), CacheService, CursorService, [SearchService.search/iterateMatches](../../../../src/infrastructure/search/services/searchService/core/search.service.ts) и репозитории сущностей. Индексы `site_items`, `site_users`, `site_collections`. Отметка готовности `siteSearch:checkpoint:v8`. [Подробный контракт](../contracts/searchSpec.md#search).
 
 </details>
 
@@ -450,11 +444,11 @@ flowchart TD
     accDescr: Планировщик ставит задачу, воркер читает MongoDB, обновляет Meilisearch и только после успеха сохраняет отметку готовности в Redis
     A["Старт приложения или каждые 5 минут"]:::action --> Q{{"Добавить search.synchronize"}}:::queue
     Q -.-> J[["Джоба синхронизации поиска"]]:::job
-    J --> B[("Прочитать SiteStats один раз, затем Item, TagItem, Tag, ItemStats, User, Collection и оценки UserCollection")]:::data
+    J --> B[("Прочитать Item, теги, ItemStats, User, Collection, оценки UserCollection и отдельные средние SiteStats")]:::data
     B --> C[/"Обновить индексы и удалить устаревшие ID — Meilisearch"/]:::external
     C --> D[("Сохранить отметку успешной синхронизации — Redis")]:::data
 ```
 
-Item индексируется полным проходом с пересчётом рейтингового балла по единому среднему сайта на задачу. В том же проходе индексируются дата новинки, год выхода и теги по группам. Для Collection полный проход пакетно обновляет средние оценки и группы связанных тегов. Реакции и группы тегов могут меняться независимо от `Collection.updatedAt`. Записи User после первого полного прохода выбираются по `updatedAt` с перекрытием в минуту. Воркер настраивает индексы и удаляет записи, которых больше нет в MongoDB. Начальная готовность появляется после успешного обхода всех трёх источников. При последующих сбоях прежняя отметка может оставаться, а индекс — частично обновлённым. MongoDB не изменяется, событий нет.
+Item индексируется полным проходом с пересчётом рейтингового балла по единому среднему произведений на задачу. В том же проходе индексируются дата новинки, год выхода и теги по группам. Для Collection полный проход пакетно обновляет сглаженный рейтинг и число оценок по отдельному среднему коллекций. Реакции могут меняться независимо от `Collection.updatedAt`. Записи User после первого полного прохода выбираются по `updatedAt` с перекрытием в минуту. Воркер настраивает индексы и удаляет записи, которых больше нет в MongoDB. Начальная готовность появляется после успешного обхода всех трёх источников. При последующих сбоях прежняя отметка может оставаться, а индекс — частично обновлённым. MongoDB не изменяется, событий нет.
 
 **Исходники:** [SearchSyncSchedulerService.enqueue](../../../../src/endpoints/search/services/searchSyncSchedulerService/core/searchSyncScheduler.service.ts), [SYNC_SEARCH_JOB](../../../../src/endpoints/search/static/SYNC_SEARCH_JOB.ts), [SyncSearchJobHandler.handle/synchronize/createSources](../../../../src/endpoints/search/services/syncSearchJobHandler/core/syncSearchJob.handler.ts), [ItemRepository.readSearchIndexBatch](../../../../src/entities/item/services/itemRepository/core/item.repository.ts).

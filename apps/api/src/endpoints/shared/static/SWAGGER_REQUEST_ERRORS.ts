@@ -1,12 +1,13 @@
 import { SWAGGER_DICTIONARY } from "./SWAGGER_DICTIONARY"
 
-const { common } = SWAGGER_DICTIONARY
-
 const SWAGGER_REQUEST_ERRORS = {
-  bodyTooLarge: { status: 413, description: common.requestBodyTooLarge },
+  bodyTooLarge: {
+    status: 413,
+    description: SWAGGER_DICTIONARY.common.requestBodyTooLarge,
+  },
   unsupportedMediaType: {
     status: 415,
-    description: common.unsupportedRequestMediaType,
+    description: SWAGGER_DICTIONARY.common.unsupportedRequestMediaType,
   },
 }
 

@@ -1,5 +1,6 @@
 import { ConsoleLogger, Injectable } from "@nestjs/common"
 import { InfrastructureConfigService } from "@infrastructure/config/services/configService"
+import { isUndefined } from "@shared/functions/checks/isUndefined"
 import { isNil } from "@shared/functions/checks/isNil"
 import { isString } from "@shared/functions/checks/isString"
 import { requestContext } from "@shared/functions/context/requestContext"
@@ -69,7 +70,7 @@ class LoggerService {
         const params = Object.entries(details).filter((entry) => {
           const [, value] = entry
 
-          return value !== undefined
+          return !isUndefined(value)
         })
         const consoleParams =
           params.length > 0 ? [redactLogValue(Object.fromEntries(params))] : []

@@ -53,8 +53,8 @@ describe("SyncSearchJobHandler", () => {
   }
   const collections = {
     read: { findMany: jest.fn<CollectionRepository["read"]["findMany"]>() },
-    readRatingAveragesByIds:
-      jest.fn<CollectionRepository["readRatingAveragesByIds"]>(),
+    readRatingSummariesByIds:
+      jest.fn<CollectionRepository["readRatingSummariesByIds"]>(),
   }
   const siteRatings = {
     readAverage: jest.fn<SiteRatingsStatsRepository["readAverage"]>(),
@@ -77,7 +77,7 @@ describe("SyncSearchJobHandler", () => {
     items.read.findMany.mockResolvedValue([])
     users.read.findMany.mockResolvedValue([])
     collections.read.findMany.mockResolvedValue([])
-    collections.readRatingAveragesByIds.mockResolvedValue(new Map())
+    collections.readRatingSummariesByIds.mockResolvedValue(new Map())
     siteRatings.readAverage.mockResolvedValue(null)
     module = await Test.createTestingModule({
       providers: [

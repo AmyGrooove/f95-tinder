@@ -32,10 +32,10 @@ describe("UserItemStatsService", () => {
   ) => {
     const account = await createAccount()
     const response = await getTestApplication().app.inject({
-      method: "POST",
-      url: "/userItems",
+      method: "PATCH",
+      url: `/item/${itemId}/user`,
       headers: account.headers,
-      payload: { itemId: String(itemId), status },
+      payload: { status },
     })
     expect(response.statusCode).toBe(204)
     expect(response.body).toBe("")
@@ -50,7 +50,7 @@ describe("UserItemStatsService", () => {
   ) => {
     const response = await getTestApplication().app.inject({
       method: "PATCH",
-      url: `/userItems/${owner.entry.id}`,
+      url: `/item/${owner.entry.itemId}/user`,
       headers: owner.headers,
       payload,
     })
@@ -178,7 +178,7 @@ describe("UserItemStatsService", () => {
     for (let index = 0; index < 4; index += 1) {
       const response = await app.inject({
         method: "POST",
-        url: `/userItems/${owner.entry.id}/attempts`,
+        url: `/item/${owner.entry.itemId}/user/attempts`,
         headers: owner.headers,
         payload: { isCompleted: true },
       })
@@ -204,7 +204,7 @@ describe("UserItemStatsService", () => {
 
     const removed = await app.inject({
       method: "DELETE",
-      url: `/userItems/${owner.entry.id}`,
+      url: `/item/${owner.entry.itemId}/user`,
       headers: owner.headers,
     })
     expect(removed.statusCode).toBe(204)
@@ -233,7 +233,7 @@ describe("UserItemStatsService", () => {
     await patch(owner, { rating: 9, note: "Без изменения оценки" })
     const response = await app.inject({
       method: "PATCH",
-      url: `/userItems/${owner.entry.id}/attempts/${owner.entry.attempts[0]?.id}`,
+      url: `/item/${owner.entry.itemId}/user/attempts/${owner.entry.attempts[0]?.id}`,
       headers: owner.headers,
       payload: { progress: 7, startedAt: "2026-10-01T00:00:00Z" },
     })
@@ -252,10 +252,15 @@ describe("UserItemStatsService", () => {
       const item = await createItem()
       const account = await createAccount()
       const created = await app.inject({
-        method: "POST",
-        url: `/userItems/${operation}`,
+        method: "PATCH",
+        url: `/item/${item._id}/user`,
         headers: account.headers,
-        payload: { itemId: String(item._id) },
+        payload: {
+          status:
+            operation === "skip"
+              ? EUserItemStatus.SKIPPED
+              : EUserItemStatus.BLOCKED,
+        },
       })
       expect(created.statusCode).toBe(204)
       expect(created.body).toBe("")
@@ -263,7 +268,7 @@ describe("UserItemStatsService", () => {
       expect(await readSite()).toBeNull()
       const removed = await app.inject({
         method: "DELETE",
-        url: `/userItems/${(await readSavedUserItem({ item: item._id })).id}`,
+        url: `/item/${item._id}/user`,
         headers: account.headers,
       })
       expect(removed.statusCode).toBe(204)
@@ -297,16 +302,8 @@ describe("UserItemStatsService", () => {
           .mockRejectedValueOnce(new Error("SiteStats unavailable"))
       }
       const response = await app.inject({
-        method:
-          operation === "create"
-            ? "POST"
-            : operation === "delete"
-              ? "DELETE"
-              : "PATCH",
-        url:
-          operation === "create"
-            ? "/userItems"
-            : `/userItems/${owner.entry.id}`,
+        method: operation === "delete" ? "DELETE" : "PATCH",
+        url: `/item/${target._id}/user`,
         headers: owner.headers,
         ...(operation === "delete"
           ? {}
@@ -314,7 +311,6 @@ describe("UserItemStatsService", () => {
               payload:
                 operation === "create"
                   ? {
-                      itemId: String(target._id),
                       status: EUserItemStatus.PLANNED,
                     }
                   : { rating: 9 },
@@ -353,7 +349,7 @@ describe("UserItemStatsService", () => {
     })
     const response = await app.inject({
       method: "PATCH",
-      url: `/userItems/${owner.entry.id}`,
+      url: `/item/${owner.entry.itemId}/user`,
       headers: owner.headers,
       payload: { rating: 10 },
     })
@@ -377,13 +373,10 @@ describe("UserItemStatsService", () => {
     const responses = await Promise.all(
       accounts.map((account) =>
         app.inject({
-          method: "POST",
-          url: "/userItems",
+          method: "PATCH",
+          url: `/item/${item._id}/user`,
           headers: account.headers,
-          payload: {
-            itemId: String(item._id),
-            status: EUserItemStatus.PLANNED,
-          },
+          payload: { status: EUserItemStatus.PLANNED },
         }),
       ),
     )
@@ -419,7 +412,7 @@ describe("UserItemStatsService", () => {
       owners.map((owner, index) =>
         app.inject({
           method: "PATCH",
-          url: `/userItems/${owner.entry.id}`,
+          url: `/item/${owner.entry.itemId}/user`,
           headers: owner.headers,
           payload: { rating: [1, 7, 10, 9][index] },
         }),
@@ -439,7 +432,7 @@ describe("UserItemStatsService", () => {
       [1, 2].map(() =>
         app.inject({
           method: "PATCH",
-          url: `/userItems/${owner.entry.id}`,
+          url: `/item/${owner.entry.itemId}/user`,
           headers: owner.headers,
           payload: { rating: 9 },
         }),

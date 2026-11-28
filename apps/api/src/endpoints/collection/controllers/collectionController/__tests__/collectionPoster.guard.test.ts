@@ -13,7 +13,7 @@ import { CollectionPosterGuard } from "../guards/collectionPoster.guard"
 describe("CollectionPosterGuard", () => {
   const id = new Types.ObjectId()
   const context = (
-    params: { id: string },
+    params: { collectionId: string },
     isMultipart: boolean,
     cookie?: string,
   ) =>
@@ -45,7 +45,7 @@ describe("CollectionPosterGuard", () => {
       const { guard, getOwnedCollection } = setup()
 
       await expect(
-        guard.canActivate(context({ id: value }, isMultipart)),
+        guard.canActivate(context({ collectionId: value }, isMultipart)),
       ).rejects.toThrow(BadRequestException)
       expect(getOwnedCollection).not.toHaveBeenCalled()
     },
@@ -54,7 +54,7 @@ describe("CollectionPosterGuard", () => {
   it("передаёт проверке владельца access cookie и ObjectId подборки", async () => {
     const { guard, getOwnedCollection } = setup()
     const request = context(
-      { id: id.toHexString() },
+      { collectionId: id.toHexString() },
       true,
       "other=1; __Host-accessToken=access; __Host-refreshToken=refresh",
     )
@@ -68,7 +68,7 @@ describe("CollectionPosterGuard", () => {
     getOwnedCollection.mockRejectedValueOnce(new UnauthorizedException())
 
     await expect(
-      guard.canActivate(context({ id: id.toHexString() }, true)),
+      guard.canActivate(context({ collectionId: id.toHexString() }, true)),
     ).rejects.toThrow(UnauthorizedException)
     expect(getOwnedCollection).toHaveBeenCalledWith(undefined, id)
   })

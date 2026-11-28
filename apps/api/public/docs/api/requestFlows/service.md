@@ -20,7 +20,7 @@ flowchart TD
     D --> E(["200 — страница состояния"]):::http
 ```
 
-**Данные и границы:** выполняется та же [проверка зависимостей](service.md#health), что у GET /health, включая временную запись Redis. HTTP-ошибка готовности перехватывается и становится статусами внутри HTML; неожиданная ошибка продолжает распространяться. MongoDB-транзакции, событий и очередей нет. В HTML есть загрузка `/background`: это отдельный последующий запрос браузера, его завершения GET / не ждёт.
+**Данные и границы:** выполняется та же [проверка зависимостей](service.md#health), что у GET /health/ready, включая временную запись Redis. HTTP-ошибка готовности перехватывается и становится статусами внутри HTML; неожиданная ошибка продолжает распространяться. MongoDB-транзакции, событий и очередей нет. В HTML есть загрузка `/background`: это отдельный последующий запрос браузера, его завершения GET / не ждёт.
 
 **Технические подробности:** [AppController.getHomePage](../../../../src/app/controllers/appController/core/app.controller.ts) → HealthService.checkHealth → шаблоны [HOME_PAGE_HTML](../../../../src/app/controllers/appController/static/HOME_PAGE_HTML.ts) и [SERVICE_HEALTH_HTML](../../../../src/app/controllers/appController/static/SERVICE_HEALTH_HTML.ts). Маршрут исключён из Swagger.
 
@@ -47,15 +47,15 @@ flowchart TD
 
 <a id="health"></a>
 
-## GET /health
+## GET /health/ready
 
-Проверить готовность зависимостей. **Пример:** `GET /health` без тела. **Ответ:** 200 при успехе, объект `status`, `error`, `details` без дублирующего `info`; отказ проверки даёт 503 через обработчик ошибок.
+Проверить готовность зависимостей. **Пример:** `GET /health/ready` без тела. **Ответ:** 200 при успехе, объект `status`, `error`, `details` без дублирующего `info`; отказ проверки даёт 503 через обработчик ошибок.
 
 ```mermaid
 flowchart TD
     accTitle: Проверка готовности зависимостей
     accDescr: Запустить семь проверок с индивидуальным таймаутом, собрать статусы и вернуть успешную готовность или ошибку
-    A(["GET /health"]):::http --> B["Запустить семь проверок с таймаутом 1500 мс"]:::action
+    A(["GET /health/ready"]):::http --> B["Запустить семь проверок с таймаутом 1500 мс"]:::action
     B --> C[("MongoDB ping, временный ключ Redis, счётчики BullMQ")]:::data
     B --> D[/"Проверить Resend, Meilisearch и S3 bucket"/]:::external
     B --> E["Проверить heartbeat планировщика в памяти"]:::action

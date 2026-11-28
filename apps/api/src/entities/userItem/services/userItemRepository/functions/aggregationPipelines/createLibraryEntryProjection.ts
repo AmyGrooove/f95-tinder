@@ -30,7 +30,9 @@ const createLibraryEntryProjection = (
     },
     movieDuration: { $ifNull: ["$visibleItem.movie.duration", null] },
     episodeCount: { $ifNull: ["$visibleItem.series.episodeCount", null] },
-    mainStoryDuration: { $ifNull: ["$visibleItem.game.mainStoryDuration", null] },
+    mainStoryDuration: {
+      $ifNull: ["$visibleItem.game.mainStoryDuration", null],
+    },
     fullCompletionDuration: {
       $ifNull: ["$visibleItem.game.fullCompletionDuration", null],
     },

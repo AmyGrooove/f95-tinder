@@ -1,6 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals"
 import { Types } from "mongoose"
 
+import { UserItemEventsService } from "@endpoints/userItem/services/userItemEventsService"
 import { readSavedUserItem } from "@endpoints/userItem/__tests__/functions/readSavedUserItem"
 import { createAccount } from "@endpoints/account/__tests__/functions/createAccount"
 import { ItemStatsRepository } from "@entities/itemStats/services/itemStatsRepository"
@@ -30,13 +31,17 @@ describe("UserItemController", () => {
         "applyChanges",
       )
       const response = await app.inject({
-        method: "POST",
-        url: operation === "create" ? "/userItems" : `/userItems/${operation}`,
+        method: "PATCH",
+        url: `/item/${item._id}/user`,
         headers: account.headers,
-        payload:
-          operation === "create"
-            ? { itemId: String(item._id), status: EUserItemStatus.PLANNED }
-            : { itemId: String(item._id) },
+        payload: {
+          status:
+            operation === "create"
+              ? EUserItemStatus.PLANNED
+              : operation === "skip"
+                ? EUserItemStatus.SKIPPED
+                : EUserItemStatus.BLOCKED,
+        },
       })
       expect(response.statusCode).toBe(204)
       expect(response.body).toBe("")
@@ -67,10 +72,10 @@ describe("UserItemController", () => {
         method: operation === "createAttempt" ? "POST" : "PATCH",
         url:
           operation === "update"
-            ? `/userItems/${owner.entry.id}`
+            ? `/item/${owner.entry.itemId}/user`
             : operation === "createAttempt"
-              ? `/userItems/${owner.entry.id}/attempts`
-              : `/userItems/${owner.entry.id}/attempts/${owner.entry.attempts[0]?.id}`,
+              ? `/item/${owner.entry.itemId}/user/attempts`
+              : `/item/${owner.entry.itemId}/user/attempts/${owner.entry.attempts[0]?.id}`,
         headers: owner.headers,
         payload: operation === "update" ? { rating: 9 } : { isCompleted: true },
       })
@@ -101,7 +106,7 @@ describe("UserItemController", () => {
       if (value === false) {
         const seeded = await app.inject({
           method: "PATCH",
-          url: `/userItems/${owner.entry.id}`,
+          url: `/item/${owner.entry.itemId}/user`,
           headers: owner.headers,
           payload: { isFavorite: true },
         })
@@ -115,7 +120,7 @@ describe("UserItemController", () => {
 
       const response = await app.inject({
         method: "PATCH",
-        url: `/userItems/${owner.entry.id}`,
+        url: `/item/${owner.entry.itemId}/user`,
         headers: owner.headers,
         payload: { [field]: value },
       })
@@ -133,7 +138,7 @@ describe("UserItemController", () => {
       const owner = await createEntry(EUserItemStatus.IN_PROGRESS)
       const first = await app.inject({
         method: "PATCH",
-        url: `/userItems/${owner.entry.id}/attempts/${owner.entry.attempts[0]?.id}`,
+        url: `/item/${owner.entry.itemId}/user/attempts/${owner.entry.attempts[0]?.id}`,
         headers: owner.headers,
         payload: { isCompleted: true },
       })
@@ -146,7 +151,7 @@ describe("UserItemController", () => {
       ) {
         const seeded = await app.inject({
           method: "POST",
-          url: `/userItems/${owner.entry.id}/attempts`,
+          url: `/item/${owner.entry.itemId}/user/attempts`,
           headers: owner.headers,
           payload: { isCompleted: true },
         })
@@ -162,8 +167,8 @@ describe("UserItemController", () => {
         method: operation === "create" ? "POST" : "PATCH",
         url:
           operation === "create"
-            ? `/userItems/${owner.entry.id}/attempts`
-            : `/userItems/${owner.entry.id}/attempts/${record?.attempts[0]?.id}`,
+            ? `/item/${owner.entry.itemId}/user/attempts`
+            : `/item/${owner.entry.itemId}/user/attempts/${record?.attempts[0]?.id}`,
         headers: owner.headers,
         payload: { isCompleted: operation === "create" },
       })
@@ -191,8 +196,8 @@ describe("UserItemController", () => {
         method: "PATCH",
         url:
           "isCompleted" in payload
-            ? `/userItems/${owner.entry.id}/attempts/${owner.entry.attempts[0]?.id}`
-            : `/userItems/${owner.entry.id}`,
+            ? `/item/${owner.entry.itemId}/user/attempts/${owner.entry.attempts[0]?.id}`
+            : `/item/${owner.entry.itemId}/user`,
         headers: owner.headers,
         payload,
       })
@@ -216,10 +221,10 @@ describe("UserItemController", () => {
       const response = await app.inject({
         method: operation === "unfinishedAttempt" ? "POST" : "PATCH",
         url: !isAttempt
-          ? `/userItems/${owner.entry.id}`
+          ? `/item/${owner.entry.itemId}/user`
           : operation === "unfinishedAttempt"
-            ? `/userItems/${owner.entry.id}/attempts`
-            : `/userItems/${owner.entry.id}/attempts/${owner.entry.attempts[0]?.id}`,
+            ? `/item/${owner.entry.itemId}/user/attempts`
+            : `/item/${owner.entry.itemId}/user/attempts/${owner.entry.attempts[0]?.id}`,
         headers: owner.headers,
         payload:
           operation === "note"
@@ -255,7 +260,7 @@ describe("UserItemController", () => {
       const owner = await createEntry()
       const seeded = await app.inject({
         method: "PATCH",
-        url: `/userItems/${owner.entry.id}`,
+        url: `/item/${owner.entry.itemId}/user`,
         headers: owner.headers,
         payload: { rating },
       })
@@ -267,7 +272,7 @@ describe("UserItemController", () => {
       )
       const response = await app.inject({
         method: "DELETE",
-        url: `/userItems/${owner.entry.id}`,
+        url: `/item/${owner.entry.itemId}/user`,
         headers: owner.headers,
       })
       expect(response.statusCode).toBe(204)
@@ -282,32 +287,29 @@ describe("UserItemController", () => {
       app.get(ItemStatsRepository),
       "applyChanges",
     )
-    const duplicate = await app.inject({
-      method: "POST",
-      url: "/userItems",
+    const repeated = await app.inject({
+      method: "PATCH",
+      url: `/item/${owner.item._id}/user`,
       headers: owner.headers,
-      payload: {
-        itemId: String(owner.item._id),
-        status: EUserItemStatus.PLANNED,
-      },
+      payload: { status: EUserItemStatus.PLANNED },
     })
-    expect(duplicate.statusCode).toBe(409)
+    expect(repeated.statusCode).toBe(204)
     const update = await app.inject({
       method: "PATCH",
-      url: `/userItems/${owner.entry.id}`,
+      url: `/item/${owner.entry.itemId}/user`,
       headers: owner.headers,
       payload: { status: EUserItemStatus.SKIPPED, rating: 10 },
     })
     expect(update.statusCode).toBe(409)
     const remove = await app.inject({
       method: "DELETE",
-      url: `/userItems/${new Types.ObjectId()}`,
+      url: `/item/${new Types.ObjectId()}/user`,
       headers: owner.headers,
     })
     expect(remove.statusCode).toBe(404)
     const attempt = await app.inject({
       method: "POST",
-      url: `/userItems/${owner.entry.id}/attempts`,
+      url: `/item/${owner.entry.itemId}/user/attempts`,
       headers: owner.headers,
       payload: { progress: 1 },
     })
@@ -361,10 +363,10 @@ describe("UserItemController", () => {
     const account = await createAccount()
     const item = await createItem(type)
     const response = await getTestApplication().app.inject({
-      method: "POST",
-      url: "/userItems",
+      method: "PATCH",
+      url: `/item/${item._id}/user`,
       headers: account.headers,
-      payload: { itemId: item._id.toHexString(), status },
+      payload: { status },
     })
     expect(response.statusCode).toBe(204)
     expect(response.body).toBe("")
@@ -427,7 +429,7 @@ describe("UserItemController", () => {
       await connection
         .collection("Item")
         .updateOne({ _id: item._id }, { $set: { deletedAt: new Date() } })
-      const url = `/userItems/${entry.id}/attempts`
+      const url = `/item/${entry.itemId}/user/attempts`
       const created = await app.inject({
         method: "POST",
         url,
@@ -495,7 +497,7 @@ describe("UserItemController", () => {
       const response = await app.inject({
         method,
         url:
-          `/userItems/${entry.id}/attempts` +
+          `/item/${entry.itemId}/user/attempts` +
           (method === "PATCH" ? `/${entry.attempts[0]?.id}` : ""),
         headers,
         payload: { unit: "episode", progress: 5 },
@@ -542,17 +544,17 @@ describe("UserItemController", () => {
       for (const request of [
         {
           method: "PATCH",
-          url: `/userItems/${entry.id}`,
+          url: `/item/${entry.itemId}/user`,
           payload: { status: "completed", note: "Не сохранить" },
         },
         {
           method: "POST",
-          url: `/userItems/${entry.id}/attempts`,
+          url: `/item/${entry.itemId}/user/attempts`,
           payload: { isCompleted: true },
         },
         {
           method: "PATCH",
-          url: `/userItems/${entry.id}/attempts/${entry.attempts[0]?.id}`,
+          url: `/item/${entry.itemId}/user/attempts/${entry.attempts[0]?.id}`,
           payload: { isCompleted: true, progress: 10 },
         },
       ] as const) {
@@ -582,10 +584,10 @@ describe("UserItemController", () => {
         )
         const skipped = await readEntry(entry.id)
         const rejected = await app.inject({
-          method: "POST",
-          url: "/userItems",
+          method: "PATCH",
+          url: `/item/${item._id}/user`,
           headers,
-          payload: { itemId: item._id.toHexString(), status: "completed" },
+          payload: { status: "completed" },
         })
         expect(rejected.statusCode).toBe(409)
         expect(rejected.json()).toMatchObject({ error: { message } })
@@ -629,7 +631,7 @@ describe("UserItemController", () => {
         headers,
         payload,
         url:
-          `/userItems/${entry.id}/attempts` +
+          `/item/${entry.itemId}/user/attempts` +
           (method === "PATCH" ? `/${entry.attempts[0]?.id}` : ""),
       })
       expect(response.statusCode).toBe(409)
@@ -681,17 +683,17 @@ describe("UserItemController", () => {
       const item = await createItem(type)
       await createCompletionTag({ ...tag, item: item._id })
       const created = await app.inject({
-        method: "POST",
-        url: "/userItems",
+        method: "PATCH",
+        url: `/item/${item._id}/user`,
         headers,
-        payload: { itemId: item._id.toHexString(), status: "completed" },
+        payload: { status: "completed" },
       })
       expect(created.statusCode).toBe(204)
       expect(created.body).toBe("")
       const entry = await readSavedUserItem({ item: item._id })
       const updated = await app.inject({
         method: "PATCH",
-        url: `/userItems/${entry.id}`,
+        url: `/item/${entry.itemId}/user`,
         headers,
         payload: { status: "completed" },
       })
@@ -699,7 +701,7 @@ describe("UserItemController", () => {
       expect(updated.body).toBe("")
       const attempt = await app.inject({
         method: "POST",
-        url: `/userItems/${entry.id}/attempts`,
+        url: `/item/${entry.itemId}/user/attempts`,
         headers,
         payload: { isCompleted: true, unit: "percent", progress: 100 },
       })
@@ -729,7 +731,7 @@ describe("UserItemController", () => {
         EUserItemStatus.COMPLETED,
         type,
       )
-      const url = `/userItems/${entry.id}`
+      const url = `/item/${entry.itemId}/user`
       const attemptUrl = `${url}/attempts/${entry.attempts[0]?.id}`
       const prepared = await app.inject({
         method: "PATCH",
@@ -876,10 +878,10 @@ describe("UserItemController", () => {
       }
 
       const response = await app.inject({
-        method: "POST",
-        url: "/userItems",
+        method: "PATCH",
+        url: `/item/${itemId}/user`,
         headers,
-        payload: { itemId: itemId.toHexString(), status: "planned" },
+        payload: { status: "planned" },
       })
 
       expect(response.statusCode).toBe(404)
@@ -887,44 +889,70 @@ describe("UserItemController", () => {
     },
   )
 
-  it("повторное добавление возвращает 409 и сохраняет существующую запись", async () => {
-    const { app } = getTestApplication()
-    const { entry, item, headers } = await createEntry()
-    const before = await readEntry(entry.id)
-    const response = await app.inject({
-      method: "POST",
-      url: "/userItems",
+  it("создаёт запись с оценкой без статуса и повторяет запрос без нового события или записи", async () => {
+    const { app, connection } = getTestApplication()
+    const { user, headers } = await createAccount()
+    const item = await createItem()
+    const filter = { item: item._id, user: user._id }
+    const applyItemStats = jest.spyOn(
+      app.get(ItemStatsRepository),
+      "applyChanges",
+    )
+    const publishChanged = jest.spyOn(
+      app.get(UserItemEventsService),
+      "publishChanged",
+    )
+    const request = {
+      method: "PATCH",
+      url: `/item/${item._id}/user`,
       headers,
-      payload: { itemId: item._id.toHexString(), status: "completed" },
-    })
+      payload: { rating: 8 },
+    } as const
 
-    expect(response.statusCode).toBe(409)
-    expect(await readEntry(entry.id)).toEqual(before)
+    expect((await app.inject(request)).statusCode).toBe(204)
+    const first = await readSavedUserItem(filter)
+    expect(first).toMatchObject({
+      status: EUserItemStatus.PLANNED,
+      rating: 8,
+      isFavorite: false,
+      note: null,
+      attempts: [],
+    })
+    expect((await app.inject(request)).statusCode).toBe(204)
+    expect(await readSavedUserItem(filter)).toEqual(first)
+    expect(await connection.collection("UserItem").countDocuments(filter)).toBe(
+      1,
+    )
+    expect(applyItemStats).toHaveBeenCalledTimes(1)
+    expect(publishChanged).toHaveBeenCalledTimes(1)
   })
 
-  it("при одновременном добавлении создаёт одну запись и возвращает 409 второму запросу", async () => {
+  it("сохраняет оба параллельных первых PATCH и создаёт только одну запись и попытку", async () => {
     const { app, connection } = getTestApplication()
     const { headers, user } = await createAccount()
     const item = await createItem()
+    const url = `/item/${item._id}/user`
+    synchronizeMutationReads(2)
     const responses = await Promise.all(
-      [0, 1].map(() =>
-        app.inject({
-          method: "POST",
-          url: "/userItems",
-          headers,
-          payload: { itemId: item._id.toHexString(), status: "planned" },
-        }),
+      [
+        { rating: 8 },
+        { status: EUserItemStatus.IN_PROGRESS, isFavorite: true },
+      ].map((payload) =>
+        app.inject({ method: "PATCH", url, headers, payload }),
       ),
     )
 
-    expect(responses.map((response) => response.statusCode).sort()).toEqual([
-      204, 409,
-    ])
-    expect(
-      await connection
-        .collection<UserItem>("UserItem")
-        .countDocuments({ user: user._id, item: item._id }),
-    ).toBe(1)
+    expect(responses.map((response) => response.statusCode)).toEqual([204, 204])
+    const filter = { item: item._id, user: user._id }
+    expect(await connection.collection("UserItem").countDocuments(filter)).toBe(
+      1,
+    )
+    expect(await readSavedUserItem(filter)).toMatchObject({
+      rating: 8,
+      isFavorite: true,
+      status: EUserItemStatus.IN_PROGRESS,
+      attempts: [{ isCompleted: false }],
+    })
   })
 
   it("позволяет разным пользователям добавить одно произведение", async () => {
@@ -932,10 +960,10 @@ describe("UserItemController", () => {
     const first = await createEntry()
     const second = await createAccount()
     const response = await app.inject({
-      method: "POST",
-      url: "/userItems",
+      method: "PATCH",
+      url: `/item/${first.item._id}/user`,
       headers: second.headers,
-      payload: { itemId: first.item._id.toHexString(), status: "planned" },
+      payload: { status: "planned" },
     })
 
     expect(response.statusCode).toBe(204)
@@ -956,7 +984,7 @@ describe("UserItemController", () => {
     const { entry, headers } = await createEntry()
     const response = await app.inject({
       method: "PATCH",
-      url: `/userItems/${entry.id}`,
+      url: `/item/${entry.itemId}/user`,
       headers,
       payload: {
         status: "completed",
@@ -992,7 +1020,7 @@ describe("UserItemController", () => {
     const { entry, headers } = await createEntry(EUserItemStatus.COMPLETED)
     const prepared = await app.inject({
       method: "PATCH",
-      url: `/userItems/${entry.id}`,
+      url: `/item/${entry.itemId}/user`,
       headers,
       payload: { rating: 8, isFavorite: true, note: "Заметка" },
     })
@@ -1006,7 +1034,7 @@ describe("UserItemController", () => {
     })
     const response = await app.inject({
       method: "PATCH",
-      url: `/userItems/${entry.id}`,
+      url: `/item/${entry.itemId}/user`,
       headers,
       payload: { rating: 9 },
     })
@@ -1032,13 +1060,13 @@ describe("UserItemController", () => {
     { path: "note", payload: { note: null }, expected: { note: null } },
     { path: "note", payload: { note: "   " }, expected: { note: null } },
   ])(
-    "PATCH /userItems/:id очищает $path без изменения остальных данных",
+    "PATCH /item/:itemId/user очищает $path без изменения остальных данных",
     async ({ payload, expected }) => {
       const { app } = getTestApplication()
       const { entry, headers } = await createEntry()
       const prepared = await app.inject({
         method: "PATCH",
-        url: `/userItems/${entry.id}`,
+        url: `/item/${entry.itemId}/user`,
         headers,
         payload: { rating: 8, isFavorite: true, note: "Заметка" },
       })
@@ -1051,7 +1079,7 @@ describe("UserItemController", () => {
       })
       const response = await app.inject({
         method: "PATCH",
-        url: `/userItems/${entry.id}`,
+        url: `/item/${entry.itemId}/user`,
         headers,
         payload,
       })
@@ -1076,7 +1104,7 @@ describe("UserItemController", () => {
     for (const isFavorite of [true, true]) {
       const response = await app.inject({
         method: "PATCH",
-        url: `/userItems/${entry.id}`,
+        url: `/item/${entry.itemId}/user`,
         headers,
         payload: { isFavorite },
       })
@@ -1101,7 +1129,7 @@ describe("UserItemController", () => {
     ]) {
       const response = await app.inject({
         method: "PATCH",
-        url: "/userItems/" + entry.id,
+        url: `/item/${entry.itemId}/user`,
         headers,
         payload: { status },
       })
@@ -1137,7 +1165,7 @@ describe("UserItemController", () => {
       const { entry, headers } = await createEntry(EUserItemStatus.COMPLETED)
       const prepared = await app.inject({
         method: "PATCH",
-        url: "/userItems/" + entry.id,
+        url: `/item/${entry.itemId}/user`,
         headers,
         payload: { rating: 10, isFavorite: true, note: "Сохранить" },
       })
@@ -1146,7 +1174,7 @@ describe("UserItemController", () => {
       const before = await readEntry(entry.id)
       const changed = await app.inject({
         method: "PATCH",
-        url: "/userItems/" + entry.id,
+        url: `/item/${entry.itemId}/user`,
         headers,
         payload: { status },
       })
@@ -1163,7 +1191,7 @@ describe("UserItemController", () => {
       const beforeAttempt = await readEntry(entry.id)
       const rejected = await app.inject({
         method: "POST",
-        url: "/userItems/" + entry.id + "/attempts",
+        url: `/item/${entry.itemId}/user` + "/attempts",
         headers,
         payload: {},
       })
@@ -1171,7 +1199,8 @@ describe("UserItemController", () => {
       expect(await readEntry(entry.id)).toEqual(beforeAttempt)
       const edited = await app.inject({
         method: "PATCH",
-        url: "/userItems/" + entry.id + "/attempts/" + entry.attempts[0]?.id,
+        url:
+          `/item/${entry.itemId}/user` + "/attempts/" + entry.attempts[0]?.id,
         headers,
         payload: { progress: 80 },
       })
@@ -1190,7 +1219,7 @@ describe("UserItemController", () => {
     const before = await readEntry(entry.id)
     const changed = await app.inject({
       method: "PATCH",
-      url: "/userItems/" + entry.id,
+      url: `/item/${entry.itemId}/user`,
       headers,
       payload: { status: "inProgress" },
     })
@@ -1199,7 +1228,7 @@ describe("UserItemController", () => {
     expect((await readEntry(entry.id)).attempts).toEqual(before.attempts)
     const added = await app.inject({
       method: "POST",
-      url: "/userItems/" + entry.id + "/attempts",
+      url: `/item/${entry.itemId}/user` + "/attempts",
       headers,
       payload: {},
     })
@@ -1219,7 +1248,7 @@ describe("UserItemController", () => {
     })
     const completed = await app.inject({
       method: "PATCH",
-      url: "/userItems/" + entry.id,
+      url: `/item/${entry.itemId}/user`,
       headers,
       payload: { status: "completed" },
     })
@@ -1238,7 +1267,7 @@ describe("UserItemController", () => {
     const before = await readEntry(entry.id)
     const response = await app.inject({
       method: "PATCH",
-      url: "/userItems/" + entry.id,
+      url: `/item/${entry.itemId}/user`,
       headers,
       payload: { status: "skipped", rating: 10, note: "Изменение" },
     })
@@ -1259,7 +1288,7 @@ describe("UserItemController", () => {
     const before = await readEntry(entry.id)
     const response = await app.inject({
       method: "PATCH",
-      url: `/userItems/${entry.id}`,
+      url: `/item/${entry.itemId}/user`,
       headers,
       payload,
     })
@@ -1274,7 +1303,7 @@ describe("UserItemController", () => {
     const before = await readEntry(entry.id)
     const response = await app.inject({
       method: "POST",
-      url: "/userItems/" + entry.id + "/attempts",
+      url: `/item/${entry.itemId}/user` + "/attempts",
       headers,
       payload: {
         isCompleted: true,
@@ -1302,7 +1331,8 @@ describe("UserItemController", () => {
   it("редактирует прогресс и полный просмотр по стабильному ID без смены общего статуса", async () => {
     const { app } = getTestApplication()
     const { entry, headers } = await createEntry(EUserItemStatus.IN_PROGRESS)
-    const url = "/userItems/" + entry.id + "/attempts/" + entry.attempts[0]?.id
+    const url =
+      `/item/${entry.itemId}/user` + "/attempts/" + entry.attempts[0]?.id
     for (const payload of [
       { progress: 45 },
       { progress: 100, unit: "percent", isCompleted: true },
@@ -1345,7 +1375,7 @@ describe("UserItemController", () => {
       const { entry, headers } = await createEntry(EUserItemStatus.ON_HOLD)
       const response = await app.inject({
         method: "POST",
-        url: "/userItems/" + entry.id + "/attempts",
+        url: `/item/${entry.itemId}/user` + "/attempts",
         headers,
         payload: { unit: "percent", progress },
       })
@@ -1380,7 +1410,7 @@ describe("UserItemController", () => {
       const before = await readEntry(entry.id)
       const response = await app.inject({
         method: "POST",
-        url: "/userItems/" + entry.id + "/attempts",
+        url: `/item/${entry.itemId}/user` + "/attempts",
         headers,
         payload,
       })
@@ -1395,7 +1425,7 @@ describe("UserItemController", () => {
       const { app } = getTestApplication()
       const { entry, headers } = await createEntry(EUserItemStatus.COMPLETED)
       const url =
-        "/userItems/" + entry.id + "/attempts/" + entry.attempts[0]?.id
+        `/item/${entry.itemId}/user` + "/attempts/" + entry.attempts[0]?.id
       const prepared = await app.inject({
         method: "PATCH",
         url,
@@ -1419,7 +1449,8 @@ describe("UserItemController", () => {
   it("проверяет итоговые unit и progress при частичной смене единицы", async () => {
     const { app } = getTestApplication()
     const { entry, headers } = await createEntry(EUserItemStatus.IN_PROGRESS)
-    const url = "/userItems/" + entry.id + "/attempts/" + entry.attempts[0]?.id
+    const url =
+      `/item/${entry.itemId}/user` + "/attempts/" + entry.attempts[0]?.id
     const prepared = await app.inject({
       method: "PATCH",
       url,
@@ -1467,7 +1498,7 @@ describe("UserItemController", () => {
       [10, 20].map((progress) =>
         app.inject({
           method: "POST",
-          url: "/userItems/" + entry.id + "/attempts",
+          url: `/item/${entry.itemId}/user` + "/attempts",
           headers,
           payload: { progress },
         }),
@@ -1490,7 +1521,7 @@ describe("UserItemController", () => {
     const { app } = getTestApplication()
     const { entry, headers } = await createEntry(EUserItemStatus.IN_PROGRESS)
     synchronizeMutationReads(4)
-    const url = "/userItems/" + entry.id
+    const url = `/item/${entry.itemId}/user`
     const responses = await Promise.all([
       app.inject({
         method: "POST",
@@ -1532,10 +1563,6 @@ describe("UserItemController", () => {
 
   it.each([
     { method: "DELETE", path: "" },
-    { method: "PATCH", path: "", payload: { status: "completed" } },
-    { method: "PATCH", path: "", payload: { isFavorite: true } },
-    { method: "PATCH", path: "", payload: { rating: 9 } },
-    { method: "PATCH", path: "", payload: { note: "Заметка" } },
     { method: "POST", path: "/attempts", payload: { isCompleted: true } },
     { method: "PATCH", path: "/attempts/current", payload: { progress: 10 } },
   ] as const)(
@@ -1551,7 +1578,7 @@ describe("UserItemController", () => {
           : path
       const response = await app.inject({
         method,
-        url: `/userItems/${entry.id}${actualPath}`,
+        url: `/item/${entry.itemId}/user${actualPath}`,
         headers: other.headers,
         ...request,
       })
@@ -1560,6 +1587,37 @@ describe("UserItemController", () => {
       expect(await readEntry(entry.id)).toEqual(before)
     },
   )
+
+  it("чужой идентификатор попытки не позволяет обновить её через собственную запись", async () => {
+    const { app } = getTestApplication()
+    const { item, entry } = await createEntry(EUserItemStatus.IN_PROGRESS)
+    const other = await createAccount()
+    const url = `/item/${item._id}/user`
+    expect(
+      (
+        await app.inject({
+          method: "PATCH",
+          url,
+          headers: other.headers,
+          payload: { status: "inProgress" },
+        })
+      ).statusCode,
+    ).toBe(204)
+    const before = await readEntry(entry.id)
+    const response = await app.inject({
+      method: "PATCH",
+      url: url + "/attempts/" + entry.attempts[0]?.id,
+      headers: other.headers,
+      payload: { progress: 10 },
+    })
+    expect(response.statusCode).toBe(404)
+    expect(await readEntry(entry.id)).toEqual(before)
+    const own = await readSavedUserItem({
+      item: item._id,
+      user: other.user._id,
+    })
+    expect(own.attempts).toMatchObject([{ progress: null }])
+  })
 
   it.each(["none", "invalid", "expired", "revoked", "deletedUser"] as const)(
     "отклоняет изменение при недействительной авторизации: %s",
@@ -1591,7 +1649,7 @@ describe("UserItemController", () => {
             : headers
       const response = await app.inject({
         method: "PATCH",
-        url: `/userItems/${entry.id}`,
+        url: `/item/${entry.itemId}/user`,
         headers: requestHeaders,
         payload: { rating: 9 },
       })
@@ -1607,7 +1665,7 @@ describe("UserItemController", () => {
     const before = await readEntry(entry.id)
     const response = await app.inject({
       method: "PATCH",
-      url: `/userItems/${entry.id}`,
+      url: `/item/${entry.itemId}/user`,
       headers: { ...headers, origin: "https://untrusted.example" },
       payload: { rating: 9 },
     })
@@ -1623,13 +1681,13 @@ describe("UserItemController", () => {
     const missing = new Types.ObjectId().toHexString()
     const missingEntry = await app.inject({
       method: "PATCH",
-      url: `/userItems/${missing}`,
+      url: `/item/${missing}/user`,
       headers,
       payload: { rating: 9 },
     })
     const missingAttempt = await app.inject({
       method: "PATCH",
-      url: `/userItems/${entry.id}/attempts/${missing}`,
+      url: `/item/${entry.itemId}/user/attempts/${missing}`,
       headers,
       payload: { progress: 1 },
     })
@@ -1647,7 +1705,7 @@ describe("UserItemController", () => {
       .updateOne({ _id: item._id }, { $set: { deletedAt: new Date() } })
     const response = await app.inject({
       method: "PATCH",
-      url: `/userItems/${entry.id}`,
+      url: `/item/${entry.itemId}/user`,
       headers,
       payload: { rating: 9 },
     })
@@ -1664,7 +1722,7 @@ describe("UserItemController", () => {
     )
     const response = await app.inject({
       method: "DELETE",
-      url: `/userItems/${entry.id}`,
+      url: `/item/${entry.itemId}/user`,
       headers,
     })
 
@@ -1693,7 +1751,7 @@ describe("UserItemController", () => {
     ).toBe(1)
     const repeated = await app.inject({
       method: "DELETE",
-      url: `/userItems/${entry.id}`,
+      url: `/item/${entry.itemId}/user`,
       headers,
     })
     expect(repeated.statusCode).toBe(404)
@@ -1706,10 +1764,15 @@ describe("UserItemController", () => {
       const item = await createItem()
       const before = Date.now()
       const response = await app.inject({
-        method: "POST",
-        url: "/userItems/" + operation,
+        method: "PATCH",
+        url: `/item/${item._id}/user`,
         headers,
-        payload: { itemId: item._id.toHexString() },
+        payload: {
+          status:
+            operation === "skip"
+              ? EUserItemStatus.SKIPPED
+              : EUserItemStatus.BLOCKED,
+        },
       })
       const after = Date.now()
       expect(response.statusCode).toBe(204)
@@ -1738,7 +1801,7 @@ describe("UserItemController", () => {
       }
       const removed = await app.inject({
         method: "DELETE",
-        url: "/userItems/" + entry.id,
+        url: `/item/${entry.itemId}/user`,
         headers,
       })
       expect(removed.statusCode).toBe(204)
@@ -1751,7 +1814,7 @@ describe("UserItemController", () => {
   )
 
   it.each(["skip", "block"])(
-    "не заменяет библиотечную запись через %s",
+    "проверяет ограничения перехода существующей записи для %s",
     async (operation) => {
       const { app } = getTestApplication()
       const { entry, item, headers } = await createEntry(
@@ -1759,49 +1822,63 @@ describe("UserItemController", () => {
       )
       const before = await readEntry(entry.id)
       const response = await app.inject({
-        method: "POST",
-        url: "/userItems/" + operation,
+        method: "PATCH",
+        url: `/item/${item._id}/user`,
         headers,
-        payload: { itemId: item._id.toHexString() },
+        payload: {
+          status:
+            operation === "skip"
+              ? EUserItemStatus.SKIPPED
+              : EUserItemStatus.BLOCKED,
+        },
       })
-      expect(response.statusCode).toBe(409)
-      expect(await readEntry(entry.id)).toEqual(before)
+      if (operation === "skip") {
+        expect(response.statusCode).toBe(409)
+        expect(await readEntry(entry.id)).toEqual(before)
+      } else {
+        expect(response.statusCode).toBe(204)
+        expect(await readEntry(entry.id)).toMatchObject({
+          status: "blocked",
+          attempts: before.attempts,
+        })
+      }
     },
   )
 
   it.each(["skip", "block"])(
-    "повтор %s и обычный POST не заменяют существующее исключение",
+    "повтор %s сохраняет исходную запись и срок",
     async (operation) => {
       const { app } = getTestApplication()
       const { headers } = await createAccount()
       const item = await createItem()
       const created = await app.inject({
-        method: "POST",
-        url: "/userItems/" + operation,
+        method: "PATCH",
+        url: `/item/${item._id}/user`,
         headers,
-        payload: { itemId: item._id.toHexString() },
+        payload: {
+          status:
+            operation === "skip"
+              ? EUserItemStatus.SKIPPED
+              : EUserItemStatus.BLOCKED,
+        },
       })
       expect(created.statusCode).toBe(204)
       expect(created.body).toBe("")
       const entry = await readSavedUserItem({ item: item._id })
       const before = await readEntry(entry.id)
-      for (const target of [
-        "/userItems/skip",
-        "/userItems/block",
-        "/userItems",
-      ]) {
-        const response = await app.inject({
-          method: "POST",
-          url: target,
-          headers,
-          payload:
-            target === "/userItems"
-              ? { itemId: item._id.toHexString(), status: "planned" }
-              : { itemId: item._id.toHexString() },
-        })
-        expect(response.statusCode).toBe(409)
-        expect(await readEntry(entry.id)).toEqual(before)
-      }
+      const repeated = await app.inject({
+        method: "PATCH",
+        url: `/item/${item._id}/user`,
+        headers,
+        payload: {
+          status:
+            operation === "skip"
+              ? EUserItemStatus.SKIPPED
+              : EUserItemStatus.BLOCKED,
+        },
+      })
+      expect(repeated.statusCode).toBe(204)
+      expect(await readEntry(entry.id)).toEqual(before)
     },
   )
 
@@ -1812,15 +1889,20 @@ describe("UserItemController", () => {
     const responses = await Promise.all(
       ["skip", "block"].map((operation) =>
         app.inject({
-          method: "POST",
-          url: "/userItems/" + operation,
+          method: "PATCH",
+          url: `/item/${item._id}/user`,
           headers,
-          payload: { itemId: item._id.toHexString() },
+          payload: {
+            status:
+              operation === "skip"
+                ? EUserItemStatus.SKIPPED
+                : EUserItemStatus.BLOCKED,
+          },
         }),
       ),
     )
     expect(responses.map((response) => response.statusCode).sort()).toEqual([
-      204, 409,
+      204, 204,
     ])
     expect(
       await connection
@@ -1834,7 +1916,7 @@ describe("UserItemController", () => {
     async (payload) => {
       const { app } = getTestApplication()
       const { entry, headers } = await createEntry()
-      const url = "/userItems/" + entry.id
+      const url = `/item/${entry.itemId}/user`
       expect(
         (await app.inject({ method: "PATCH", url, headers, payload }))
           .statusCode,
@@ -1854,7 +1936,7 @@ describe("UserItemController", () => {
   it("очистка личных полей и переход в skipped выполняются атомарно", async () => {
     const { app } = getTestApplication()
     const { entry, headers } = await createEntry()
-    const url = "/userItems/" + entry.id
+    const url = `/item/${entry.itemId}/user`
     expect(
       (
         await app.inject({
@@ -1915,7 +1997,7 @@ describe("UserItemController", () => {
   it("повтор skipped сохраняет срок, а выход из него очищает expiresAt", async () => {
     const { app } = getTestApplication()
     const { entry, headers } = await createEntry()
-    const url = "/userItems/" + entry.id
+    const url = `/item/${entry.itemId}/user`
     const first = await app.inject({
       method: "PATCH",
       url,
@@ -1965,7 +2047,7 @@ describe("UserItemController", () => {
     })
   })
 
-  it("просроченный skipped нельзя редактировать, но он не мешает новому добавлению", async () => {
+  it("PATCH по произведению заменяет просроченный skipped новой записью", async () => {
     const { app, connection } = getTestApplication()
     const { entry, item, headers } = await createEntry()
     await connection
@@ -1974,18 +2056,11 @@ describe("UserItemController", () => {
         { _id: new Types.ObjectId(entry.id) },
         { $set: { status: "skipped", expiresAt: new Date(Date.now() - 1000) } },
       )
-    const expired = await app.inject({
+    const fresh = await app.inject({
       method: "PATCH",
-      url: "/userItems/" + entry.id,
+      url: `/item/${item._id}/user`,
       headers,
       payload: { status: "planned" },
-    })
-    expect(expired.statusCode).toBe(404)
-    const fresh = await app.inject({
-      method: "POST",
-      url: "/userItems",
-      headers,
-      payload: { itemId: item._id.toHexString(), status: "planned" },
     })
     expect(fresh.statusCode).toBe(204)
     expect(fresh.body).toBe("")
@@ -2003,17 +2078,22 @@ describe("UserItemController", () => {
       const { app, connection } = getTestApplication()
       const { headers } = await createAccount()
       const item = await createItem()
-      const url = "/userItems/" + operation
-      const payload = { itemId: item._id.toHexString() }
+      const url = `/item/${item._id}/user`
+      const payload = {
+        status:
+          operation === "skip"
+            ? EUserItemStatus.SKIPPED
+            : EUserItemStatus.BLOCKED,
+      }
       const unauthenticated = await app.inject({
-        method: "POST",
+        method: "PATCH",
         url,
         headers: { origin: "http://localhost" },
         payload,
       })
       expect(unauthenticated.statusCode).toBe(401)
       const csrf = await app.inject({
-        method: "POST",
+        method: "PATCH",
         url,
         headers: { ...headers, origin: "https://untrusted.example" },
         payload,
@@ -2027,10 +2107,10 @@ describe("UserItemController", () => {
         new Types.ObjectId().toHexString(),
       ]) {
         const missing = await app.inject({
-          method: "POST",
-          url,
+          method: "PATCH",
+          url: `/item/${itemId}/user`,
           headers,
-          payload: { itemId },
+          payload,
         })
         expect(missing.statusCode).toBe(404)
       }

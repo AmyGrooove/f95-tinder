@@ -14,7 +14,6 @@ import {
   ApiCookieAuth,
   ApiParam,
   ApiSecurity,
-  ApiTags,
 } from "@nestjs/swagger"
 import { Types } from "mongoose"
 
@@ -33,12 +32,63 @@ import { REGEX } from "@shared/static/REGEX"
 
 import { UserLibraryRequestInterceptor } from "../interceptors/userLibraryRequest.interceptor"
 
-@ApiTags(SWAGGER_DICTIONARY.tags.profile)
+const LIBRARY_ITEMS_EXAMPLE = [
+  {
+    itemId: "507f1f77bcf86cd799439012",
+    type: "movie",
+    title: { ru: "Орбита", en: "Orbit" },
+    posterUrl: null,
+    owner: {
+      status: "completed",
+      isFavorite: true,
+      rating: 8,
+      userItemId: "507f1f77bcf86cd799439013",
+      progress: { value: 104, unit: "minute" },
+    },
+    details: { movie: { duration: 104 }, series: null, game: null },
+    viewer: { status: "completed", rating: 9 },
+  },
+  {
+    itemId: "507f1f77bcf86cd799439014",
+    type: "animeSeries",
+    title: { ru: "Орбита", en: "Orbit" },
+    posterUrl: null,
+    owner: {
+      status: "completed",
+      isFavorite: true,
+      rating: 8,
+      userItemId: "507f1f77bcf86cd799439015",
+      progress: { value: 24, unit: "episode" },
+    },
+    details: { movie: null, series: { episodeCount: 24 }, game: null },
+    viewer: { status: "planned", rating: null },
+  },
+  {
+    itemId: "000000000000000000000005",
+    type: "game",
+    title: { ru: "Рубеж", en: "Frontier" },
+    posterUrl: "https://cdn.example.com/posters/orbit.webp",
+    owner: {
+      status: "inProgress",
+      isFavorite: false,
+      rating: null,
+      userItemId: "000000000000000000000006",
+      progress: { value: 240, unit: "minute" },
+    },
+    details: {
+      movie: null,
+      series: null,
+      game: { mainStoryDuration: 720, fullCompletionDuration: 960 },
+    },
+    viewer: { status: "inProgress", rating: 8 },
+  },
+]
+
 @Controller("users")
 class UserReadController {
   constructor(private readonly userLibraryService: UserLibraryService) {}
 
-  @QueryMethod(":id/library")
+  @QueryMethod(":userId/library/items")
   @UseInterceptors(UserLibraryRequestInterceptor)
   @HttpCode(200)
   @Header("Cache-Control", "no-store")
@@ -46,7 +96,7 @@ class UserReadController {
   @ApiCookieAuth("accessCookie")
   @ApiSecurity({})
   @ApiParam({
-    name: "id",
+    name: "userId",
     type: String,
     required: true,
     description: SWAGGER_DICTIONARY.user.library.ownerId,
@@ -57,18 +107,30 @@ class UserReadController {
     type: UserLibraryBodyDto,
     required: true,
     examples: {
-      favorites: {
-        summary: "Только избранные произведения",
-        value: { isFavorite: true, limit: 10 },
-      },
-      unrated: {
-        summary: "Завершённые произведения без оценки",
-        value: { isUnrated: true, statuses: { anyOf: ["completed"] } },
+      filteredPage: {
+        summary: "Пример запроса",
+        value: {
+          search: "Орбита",
+          types: {
+            allOf: ["movie"],
+            anyOf: ["movie", "series"],
+            noneOf: ["game"],
+          },
+          statuses: {
+            allOf: ["completed"],
+            anyOf: ["completed", "onHold"],
+            noneOf: ["dropped"],
+          },
+          isFavorite: true,
+          sorting: { sort: "title", direction: "asc", language: "ru" },
+          cursor: "cursorFromPreviousPage",
+        },
       },
     },
   })
   @ApiEndpoint({
     operationId: "UserReadController_readLibrary",
+    tags: [SWAGGER_DICTIONARY.tags.profileLibrary],
     summary: SWAGGER_DICTIONARY.user.library.summary,
     description: SWAGGER_DICTIONARY.user.library.description,
     response: {
@@ -77,63 +139,25 @@ class UserReadController {
       description: SWAGGER_DICTIONARY.user.library.response,
       headers: SWAGGER_RESPONSE_HEADERS.jsonQuery,
       examples: {
-        publicPage: {
-          summary: "Страница библиотеки для гостя",
+        guest: {
+          summary: "Пример ответа (гость)",
           value: {
-            items: [
-              {
-                itemId: "507f1f77bcf86cd799439012",
-                type: "movie",
-                title: { ru: "Орбита", en: "Orbit" },
-                posterUrl: null,
-                status: "completed",
-                isFavorite: true,
-                rating: 8,
-                ratingAverage: 7.5,
-                movie: { duration: 104 },
-                series: null,
-                game: null,
-                userItemId: "507f1f77bcf86cd799439013",
-                progress: { value: 104, unit: "minute" },
-                viewer: null,
-              },
-            ],
+            items: LIBRARY_ITEMS_EXAMPLE.map((item) => ({
+              ...item,
+              viewer: null,
+            })),
             nextCursor: null,
           },
         },
-        pageWithViewer: {
-          summary: "Чужая библиотека с данными зрителя",
-          value: {
-            items: [
-              {
-                itemId: "507f1f77bcf86cd799439012",
-                type: "animeSeries",
-                title: { ru: "Орбита", en: "Orbit" },
-                posterUrl: null,
-                status: "completed",
-                isFavorite: true,
-                rating: 8,
-                ratingAverage: 7.5,
-                movie: null,
-                series: { episodeCount: 24 },
-                game: null,
-                userItemId: "507f1f77bcf86cd799439013",
-                progress: { value: 24, unit: "episode" },
-                viewer: { status: "planned", rating: null, isFavorite: false },
-              },
-            ],
-            nextCursor: null,
-          },
-        },
-        noMatches: {
-          summary: "В библиотеке нет записей по фильтру",
-          value: { items: [], nextCursor: null },
+        authenticated: {
+          summary: "Пример ответа (авторизованный пользователь)",
+          value: { items: LIBRARY_ITEMS_EXAMPLE, nextCursor: null },
         },
       },
     },
     errors: [
       { status: 400, description: SWAGGER_DICTIONARY.common.invalidRequest },
-      { status: 403, description: SWAGGER_DICTIONARY.user.library.forbidden },
+      { status: 403, description: SWAGGER_DICTIONARY.common.csrfFailed },
       { status: 404, description: SWAGGER_DICTIONARY.user.library.notFound },
       {
         status: 413,
@@ -151,11 +175,11 @@ class UserReadController {
     ],
   })
   readLibrary(
-    @Param("id", MongoObjectIdHandler) id: Types.ObjectId,
+    @Param("userId", MongoObjectIdHandler) userId: Types.ObjectId,
     @Body() body: UserLibraryBodyDto,
     @Cookies("__Host-accessToken") accessToken: unknown,
   ) {
-    return this.userLibraryService.readPage({ id, body, accessToken })
+    return this.userLibraryService.readPage({ id: userId, body, accessToken })
   }
 }
 

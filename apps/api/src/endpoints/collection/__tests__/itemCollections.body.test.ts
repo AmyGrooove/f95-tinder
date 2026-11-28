@@ -10,19 +10,30 @@ describe("ItemCollectionsBodyDto", () => {
       forbidNonWhitelisted: true,
     })
 
-  it.each([{}, { cursor: "YWI", limit: 10 }, { limit: 20 }, { limit: 50 }])(
-    "принимает параметры подгрузки %j",
-    async (body) => expect(await validateBody(body)).toEqual([]),
+  it.each([
+    {},
+    { cursor: "YWI" },
+    { mode: "flat", sorting: { sort: "title", language: "en" } },
+    { types: ["movie"], isMetadataIncluded: true },
+    { isItemStatusFilteringEnabled: true },
+  ])("принимает параметры подгрузки %j", async (body) =>
+    expect(await validateBody(body)).toEqual([]),
   )
 
-  it.each([0, 60, 10.5, "10", null])(
-    "отклоняет размер порции %j",
+  it.each([10, 20, 50])(
+    "отклоняет переданный размер порции %j",
     async (limit) => {
       expect(await validateBody({ limit })).toEqual([
         expect.objectContaining({ property: "limit" }),
       ])
     },
   )
+
+  it.each([null, 1, "list"])("отклоняет режим %j", async (mode) => {
+    expect(await validateBody({ mode })).toEqual([
+      expect.objectContaining({ property: "mode" }),
+    ])
+  })
 
   it.each([null, false, "", "a/b", "x".repeat(151)])(
     "отклоняет курсор %j",
@@ -35,7 +46,6 @@ describe("ItemCollectionsBodyDto", () => {
 
   it.each([
     "page",
-    "mode",
     "sort",
     "direction",
     "language",

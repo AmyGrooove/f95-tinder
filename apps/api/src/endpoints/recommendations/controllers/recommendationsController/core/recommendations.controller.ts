@@ -7,7 +7,7 @@ import {
   QueryMethod,
   UseInterceptors,
 } from "@nestjs/common"
-import { ApiBody, ApiConsumes, ApiCookieAuth, ApiTags } from "@nestjs/swagger"
+import { ApiBody, ApiConsumes, ApiCookieAuth } from "@nestjs/swagger"
 
 import {
   RecommendationsBodyDto,
@@ -26,9 +26,8 @@ import { RecommendationsBodyInterceptor } from "../services/recommendationsBodyI
 
 const { common, recommendations, tags } = SWAGGER_DICTIONARY
 
-@ApiTags(tags.recommendations)
 @ApiCookieAuth("accessCookie")
-@Controller("recommendations")
+@Controller("item/recommendations")
 class RecommendationsController {
   constructor(
     private readonly recommendationsHttpService: RecommendationsHttpService,
@@ -44,14 +43,32 @@ class RecommendationsController {
     type: RecommendationsBodyDto,
     required: true,
     examples: {
-      firstPage: {
-        summary: "Первая страница рекомендаций",
-        value: { limit: 10 },
+      filteredPage: {
+        summary: "Пример запроса",
+        value: {
+          cursor: "cursorFromPreviousPage",
+          types: {
+            allOf: ["movie"],
+            anyOf: ["movie", "series"],
+            noneOf: ["game"],
+          },
+          statuses: {
+            allOf: ["completed"],
+            anyOf: ["completed", "onHold"],
+            noneOf: ["dropped"],
+          },
+          tags: {
+            allOf: ["000000000000000000000007"],
+            anyOf: ["000000000000000000000008", "000000000000000000000009"],
+            noneOf: ["00000000000000000000000a"],
+          },
+        },
       },
     },
   })
   @ApiEndpoint({
     operationId: "RecommendationsController_readPage",
+    tags: [tags.recommendations],
     summary: recommendations.query,
     description: recommendations.description,
     response: {
@@ -61,7 +78,7 @@ class RecommendationsController {
       headers: SWAGGER_RESPONSE_HEADERS.jsonQuery,
       examples: {
         lastPage: {
-          summary: "Последняя карточка списка",
+          summary: "Пример ответа",
           value: {
             items: [
               {
@@ -70,17 +87,11 @@ class RecommendationsController {
                 title: { ru: "Орбита", en: "Orbit" },
                 posterUrl: null,
                 ratingAverage: 8.4,
-                userRating: null,
-                userStatus: null,
+                viewer: { status: "completed", rating: 8 },
               },
             ],
-            count: 1,
             nextCursor: null,
           },
-        },
-        exhausted: {
-          summary: "Список рекомендаций исчерпан",
-          value: { items: [], count: 0, nextCursor: null },
         },
       },
     },
@@ -92,11 +103,11 @@ class RecommendationsController {
         status: 410,
         description: recommendations.cursorExpired,
         examples: {
-          expiredCursor: createSwaggerErrorExample(
-            410,
-            "Истёк курсор списка рекомендаций",
-            DICTIONARY.recommendation.cursorExpired,
-          ),
+          expiredCursor: createSwaggerErrorExample({
+            status: 410,
+            summary: "Истёк курсор списка рекомендаций",
+            message: DICTIONARY.recommendation.cursorExpired,
+          }),
         },
       },
       { status: 413, description: recommendations.bodyTooLarge },

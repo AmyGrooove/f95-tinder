@@ -10,7 +10,7 @@ import {
   Patch,
   Res,
 } from "@nestjs/common"
-import { ApiCookieAuth, ApiParam, ApiTags } from "@nestjs/swagger"
+import { ApiCookieAuth, ApiParam } from "@nestjs/swagger"
 import { Types } from "mongoose"
 
 import {
@@ -26,7 +26,6 @@ import {
 } from "@endpoints/auth/services/sessionService"
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 
-@ApiTags(SWAGGER_DICTIONARY.tags.sessions)
 @Controller("auth")
 class SessionController {
   constructor(
@@ -39,6 +38,7 @@ class SessionController {
   @ApiCookieAuth("accessCookie")
   @ApiEndpoint({
     operationId: "AuthController_getSessions",
+    tags: [SWAGGER_DICTIONARY.tags.sessions],
     summary: SWAGGER_DICTIONARY.auth.getSessions.summary,
     description: SWAGGER_DICTIONARY.auth.getSessions.description,
     response: {
@@ -47,6 +47,22 @@ class SessionController {
       isArray: true,
       description: SWAGGER_DICTIONARY.auth.getSessions.response,
       headers: SWAGGER_RESPONSE_HEADERS.noStore,
+      examples: {
+        current: {
+          summary: "Пример ответа",
+          value: [
+            {
+              sessionId: "000000000000000000000016",
+              userAgent: "Mozilla/5.0",
+              country: "ru",
+              createdAt: "2026-11-25T12:00:00Z",
+              expiresAt: "2026-12-26T12:00:00Z",
+              lastRefreshedAt: "2026-11-26T12:00:00Z",
+              isCurrent: true,
+            },
+          ],
+        },
+      },
     },
     errors: [
       {
@@ -68,6 +84,7 @@ class SessionController {
   @ApiCookieAuth("accessCookie")
   @ApiEndpoint({
     operationId: "AuthController_deleteOtherSessions",
+    tags: [SWAGGER_DICTIONARY.tags.sessions],
     summary: SWAGGER_DICTIONARY.auth.deleteOtherSessions.summary,
     description: SWAGGER_DICTIONARY.auth.deleteOtherSessions.description,
     response: {
@@ -102,6 +119,7 @@ class SessionController {
   })
   @ApiEndpoint({
     operationId: "AuthController_deleteSession",
+    tags: [SWAGGER_DICTIONARY.tags.sessions],
     summary: SWAGGER_DICTIONARY.auth.deleteSession.summary,
     description: SWAGGER_DICTIONARY.auth.deleteSession.description,
     response: {
@@ -153,6 +171,7 @@ class SessionController {
   @ApiCookieAuth("refreshCookie")
   @ApiEndpoint({
     operationId: "AuthController_refresh",
+    tags: [SWAGGER_DICTIONARY.tags.sessions],
     summary: SWAGGER_DICTIONARY.auth.refresh.summary,
     description: SWAGGER_DICTIONARY.auth.refresh.description,
     response: {

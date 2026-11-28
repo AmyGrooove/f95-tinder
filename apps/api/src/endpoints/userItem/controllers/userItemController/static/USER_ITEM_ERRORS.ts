@@ -1,61 +1,38 @@
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
-import { SWAGGER_REQUEST_ERRORS } from "@endpoints/shared/static/SWAGGER_REQUEST_ERRORS"
-import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
-import { createSwaggerErrorExample } from "@infrastructure/logger/decorators/ApiEndpoint"
 
-const { common, userItem } = SWAGGER_DICTIONARY
+import { USER_ITEM_REQUEST_ERRORS } from "./USER_ITEM_REQUEST_ERRORS"
 
-const commonErrors = [
-  { status: 400, description: common.invalidRequest },
-  { status: 401, description: common.unauthorized },
-  { status: 403, description: common.csrfFailed },
-  { status: 429, description: common.rateLimitExceeded },
-]
-
-const entryNotFound = { status: 404, description: userItem.entryNotFound }
-const bodyErrors = [
-  SWAGGER_REQUEST_ERRORS.bodyTooLarge,
-  SWAGGER_REQUEST_ERRORS.unsupportedMediaType,
-]
-const itemNotFound = {
-  status: 404,
-  description: SWAGGER_DICTIONARY.item.notFound,
-}
 const USER_ITEM_ERRORS = {
-  create: [
-    ...commonErrors,
-    ...bodyErrors,
-    itemNotFound,
-    {
-      status: 409,
-      description: userItem.createConflict,
-      examples: {
-        duplicateEntry: createSwaggerErrorExample(
-          409,
-          "Запись уже существует",
-          DICTIONARY.userItem.alreadyAdded,
-        ),
-      },
-    },
+  remove: [
+    ...USER_ITEM_REQUEST_ERRORS.common,
+    USER_ITEM_REQUEST_ERRORS.entryNotFound,
   ],
-  remove: [...commonErrors, entryNotFound],
   update: [
-    ...commonErrors,
-    ...bodyErrors,
-    entryNotFound,
-    { status: 409, description: userItem.updateConflict },
+    ...USER_ITEM_REQUEST_ERRORS.common,
+    ...USER_ITEM_REQUEST_ERRORS.body,
+    { status: 404, description: SWAGGER_DICTIONARY.item.notFound },
+    { status: 409, description: SWAGGER_DICTIONARY.userItem.updateConflict },
   ],
   createAttempt: [
-    ...commonErrors,
-    ...bodyErrors,
-    entryNotFound,
-    { status: 409, description: userItem.createAttemptConflict },
+    ...USER_ITEM_REQUEST_ERRORS.common,
+    ...USER_ITEM_REQUEST_ERRORS.body,
+    USER_ITEM_REQUEST_ERRORS.entryNotFound,
+    {
+      status: 409,
+      description: SWAGGER_DICTIONARY.userItem.createAttemptConflict,
+    },
   ],
   updateAttempt: [
-    ...commonErrors,
-    ...bodyErrors,
-    { status: 404, description: userItem.attemptOrEntryNotFound },
-    { status: 409, description: userItem.updateAttemptConflict },
+    ...USER_ITEM_REQUEST_ERRORS.common,
+    ...USER_ITEM_REQUEST_ERRORS.body,
+    {
+      status: 404,
+      description: SWAGGER_DICTIONARY.userItem.attemptOrEntryNotFound,
+    },
+    {
+      status: 409,
+      description: SWAGGER_DICTIONARY.userItem.updateAttemptConflict,
+    },
   ],
 }
 

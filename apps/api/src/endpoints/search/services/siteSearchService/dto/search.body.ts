@@ -3,27 +3,26 @@ import { Type } from "class-transformer"
 import { IsObject, ValidateIf, ValidateNested } from "class-validator"
 
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
+import { ValueFilterProperty } from "@entities/shared/decorators/ValueFilterProperty"
 import { QueryFieldsDto } from "@entities/shared/dto/query/queryFields.dto"
+import type { ValueFilter } from "@entities/shared/types/ValueFilter"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
 
 import {
   SearchCollectionsBodyDto,
   SearchItemsBodyDto,
-  SearchUsersBodyDto,
+  SearchSortingBodyDto,
 } from "./searchOptions.body"
+import { ESearchGroup } from "../types/ESearchGroup"
 
 const isProvided = (_object: unknown, value: unknown) => !isUndefined(value)
 
-class SearchBodyDto extends PickType(QueryFieldsDto, [
-  "search",
-  "limit",
-  "cursor",
-]) {
-  @ApiPropertyOptional({
-    default: 20,
-    description: SWAGGER_DICTIONARY.search.limit,
+class SearchBodyDto extends PickType(QueryFieldsDto, ["search", "cursor"]) {
+  @ValueFilterProperty({
+    values: Object.values(ESearchGroup),
+    description: SWAGGER_DICTIONARY.search.entities,
   })
-  declare limit?: QueryFieldsDto["limit"]
+  entities?: ValueFilter<ESearchGroup>
 
   @ApiPropertyOptional({ type: SearchItemsBodyDto })
   @ValidateIf(isProvided)
@@ -39,12 +38,15 @@ class SearchBodyDto extends PickType(QueryFieldsDto, [
   @ValidateNested()
   collections?: SearchCollectionsBodyDto
 
-  @ApiPropertyOptional({ type: SearchUsersBodyDto })
+  @ApiPropertyOptional({
+    type: SearchSortingBodyDto,
+    description: SWAGGER_DICTIONARY.search.sorting,
+  })
   @ValidateIf(isProvided)
-  @Type(() => SearchUsersBodyDto)
+  @Type(() => SearchSortingBodyDto)
   @IsObject()
   @ValidateNested()
-  users?: SearchUsersBodyDto
+  sorting?: SearchSortingBodyDto
 }
 
 export { SearchBodyDto }

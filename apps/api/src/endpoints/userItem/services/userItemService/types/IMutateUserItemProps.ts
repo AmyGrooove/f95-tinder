@@ -1,13 +1,27 @@
-import type { ClientSession, HydratedDocument, Types } from "mongoose"
+import type { ClientSession, Types } from "mongoose"
 
 import type { UserItem } from "@entities/userItem/schemas/userItem.schema"
 
+type TEditableUserItem = Pick<
+  UserItem,
+  | "user"
+  | "item"
+  | "status"
+  | "expiresAt"
+  | "rating"
+  | "isFavorite"
+  | "note"
+  | "attempts"
+>
+
 interface IMutateUserItemProps {
-  id: Types.ObjectId
+  itemId: Types.ObjectId
   mutate: (
-    userItem: HydratedDocument<UserItem>,
+    userItem: TEditableUserItem,
     session: ClientSession,
   ) => void | Promise<void>
+
+  isCreateAllowed?: boolean
 }
 
-export type { IMutateUserItemProps }
+export type { IMutateUserItemProps, TEditableUserItem }

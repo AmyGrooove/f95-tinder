@@ -1,6 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals"
 import { BadRequestException, NotFoundException } from "@nestjs/common"
 import { Test } from "@nestjs/testing"
+import type { FastifyReply } from "fastify"
 import { Types } from "mongoose"
 import { CollectionContentService } from "@endpoints/collection/services/collectionContentService"
 import { CollectionService } from "@endpoints/collection/services/collectionService"
@@ -24,11 +25,11 @@ describe("CollectionReadController", () => {
     }
   }
 
-  it("передаёт курсор и размер порции сервису и возвращает блоки", async () => {
+  it("передаёт курсор сервису и возвращает блоки", async () => {
     const { controller, getItems } = await createController()
     const id = new Types.ObjectId()
-    const query = { cursor: "YWJj", limit: 10 as const }
-    const result = { nextCursor: null, blocks: [], isHidden: false }
+    const query = { cursor: "YWJj" }
+    const result = { nextCursor: null, blocks: [] }
     const accessToken = "access-token"
     getItems.mockResolvedValue(result)
     await expect(controller.getItems(id, query, accessToken)).resolves.toEqual(
@@ -44,8 +45,9 @@ describe("CollectionReadController", () => {
     const invalidCursor = new BadRequestException()
     getById.mockRejectedValue(notFound)
     getItems.mockRejectedValue(invalidCursor)
-    await expect(controller.getById(id)).rejects.toBe(notFound)
-    expect(getById).toHaveBeenCalledWith(id)
+    const reply = { header: jest.fn() } as unknown as FastifyReply
+    await expect(controller.getById(id, reply)).rejects.toBe(notFound)
+    expect(getById).toHaveBeenCalledWith(id, undefined)
     await expect(controller.getItems(id, { cursor: "bad" })).rejects.toBe(
       invalidCursor,
     )

@@ -10,9 +10,8 @@ import type {
 } from "@nestjs/common"
 import type { FastifyRequest } from "fastify"
 
+import { isRecord } from "@shared/functions/checks/isRecord"
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
-import { isArray } from "@shared/functions/checks/isArray"
-import { isObject } from "@shared/functions/checks/isObject"
 
 @Injectable()
 class RecommendationsBodyInterceptor implements NestInterceptor {
@@ -31,7 +30,7 @@ class RecommendationsBodyInterceptor implements NestInterceptor {
       )
     }
 
-    if (!isObject(body) || isArray(body)) {
+    if (!isRecord(body)) {
       throw new BadRequestException(DICTIONARY.recommendation.bodyRequired)
     }
 

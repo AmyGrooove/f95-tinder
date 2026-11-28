@@ -7,7 +7,7 @@ import {
   Patch,
   Post,
 } from "@nestjs/common"
-import { ApiConsumes, ApiCookieAuth, ApiTags } from "@nestjs/swagger"
+import { ApiBody, ApiConsumes, ApiCookieAuth } from "@nestjs/swagger"
 import { Throttle } from "@nestjs/throttler"
 
 import {
@@ -23,8 +23,7 @@ import {
   AccountEmailService,
 } from "@endpoints/account/services/accountEmailService"
 
-@ApiTags(SWAGGER_DICTIONARY.tags.accountEmail)
-@Controller("account/email")
+@Controller("account/emailChange")
 class AccountEmailController {
   constructor(private readonly accountEmailService: AccountEmailService) {}
 
@@ -34,8 +33,18 @@ class AccountEmailController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiCookieAuth("accessCookie")
   @ApiConsumes("application/json", "application/x-www-form-urlencoded")
+  @ApiBody({
+    type: ConfirmEmailBodyDto,
+    examples: {
+      confirm: {
+        summary: "Пример запроса",
+        value: { code: "042731" },
+      },
+    },
+  })
   @ApiEndpoint({
     operationId: "AccountController_confirmEmail",
+    tags: [SWAGGER_DICTIONARY.tags.settingsSecurity],
     summary: SWAGGER_DICTIONARY.account.confirmEmail.summary,
     description: SWAGGER_DICTIONARY.account.confirmEmail.description,
     response: {
@@ -75,8 +84,21 @@ class AccountEmailController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiCookieAuth("accessCookie")
   @ApiConsumes("application/json", "application/x-www-form-urlencoded")
+  @ApiBody({
+    type: EmailBodyDto,
+    examples: {
+      change: {
+        summary: "Пример запроса",
+        value: {
+          email: "anna@example.com",
+          currentPassword: "ExamplePassword42!",
+        },
+      },
+    },
+  })
   @ApiEndpoint({
     operationId: "AccountController_requestEmail",
+    tags: [SWAGGER_DICTIONARY.tags.settingsSecurity],
     summary: SWAGGER_DICTIONARY.account.requestEmail.summary,
     description: SWAGGER_DICTIONARY.account.requestEmail.description,
     response: {

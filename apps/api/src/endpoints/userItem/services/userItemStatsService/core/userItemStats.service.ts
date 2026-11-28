@@ -27,8 +27,8 @@ class UserItemStatsService implements OnModuleInit, OnModuleDestroy {
       async ({ item, before, after }, session) => {
         await this.update({
           itemId: item,
-          previous: before === null ? null : this.getState(before),
-          next: after === null ? null : this.getState(after),
+          previous: isNil(before) ? null : this.getState(before),
+          next: isNil(after) ? null : this.getState(after),
           session,
         })
       },

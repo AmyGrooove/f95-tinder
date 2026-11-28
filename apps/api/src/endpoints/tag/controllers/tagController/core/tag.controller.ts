@@ -6,7 +6,7 @@ import {
   QueryMethod,
   UseInterceptors,
 } from "@nestjs/common"
-import { ApiConsumes, ApiBody, ApiTags } from "@nestjs/swagger"
+import { ApiConsumes, ApiBody } from "@nestjs/swagger"
 
 import { SearchBodyInterceptor } from "@endpoints/search/services/searchBodyInterceptor"
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
@@ -22,7 +22,6 @@ import {
   TagsResponseDto,
 } from "../../../services/tagSearchService"
 
-@ApiTags(SWAGGER_DICTIONARY.tags.tag)
 @Controller("tags")
 class TagController {
   constructor(private readonly tagSearchService: TagSearchService) {}
@@ -37,18 +36,21 @@ class TagController {
     type: TagsBodyDto,
     required: true,
     examples: {
-      firstPage: { summary: "Начало словаря тегов", value: { limit: 20 } },
-      byGroups: {
-        summary: "Теги жанров и поджанров с фильтром исключения",
+      filteredPage: {
+        summary: "Пример запроса",
         value: {
-          groups: [{ anyOf: ["genre", "subgenre"] }, { noneOf: [null] }],
-          limit: 20,
+          search: "космос",
+          groups: [
+            { allOf: ["genre"], anyOf: ["genre", "subgenre"], noneOf: [null] },
+          ],
+          cursor: "cursorFromPreviousPage",
         },
       },
     },
   })
   @ApiEndpoint({
     operationId: "TagController_search",
+    tags: [SWAGGER_DICTIONARY.tags.tag],
     summary: SWAGGER_DICTIONARY.tag.query,
     description: SWAGGER_DICTIONARY.tag.description,
     response: {
@@ -58,22 +60,18 @@ class TagController {
       headers: SWAGGER_RESPONSE_HEADERS.jsonQuery,
       examples: {
         matches: {
-          summary: "Порция словаря тегов",
+          summary: "Пример ответа",
           value: {
             items: [
               {
                 tagId: "655f2ab09e1c427b40f604a2",
-                key: "releaseStatusAnnounced",
-                group: "releaseStatus",
-                name: { ru: "Анонсировано", en: "Announced" },
+                key: "spaceOpera",
+                group: "genre",
+                name: { ru: "Космическая опера", en: "Space opera" },
               },
             ],
             nextCursor: null,
           },
-        },
-        noMatches: {
-          summary: "Подходящих тегов нет",
-          value: { items: [], nextCursor: null },
         },
       },
     },

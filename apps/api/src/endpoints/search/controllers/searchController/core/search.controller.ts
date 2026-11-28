@@ -7,10 +7,8 @@ import {
   QueryMethod,
   UseInterceptors,
 } from "@nestjs/common"
-import { ApiConsumes, ApiBody, ApiOperation, ApiTags } from "@nestjs/swagger"
+import { ApiConsumes, ApiBody, ApiOperation } from "@nestjs/swagger"
 
-import { ECollectionType } from "@entities/collection/schemas/ECollectionType"
-import { EItemType } from "@entities/item/schemas/EItemType"
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 import { SWAGGER_REQUEST_ERRORS } from "@endpoints/shared/static/SWAGGER_REQUEST_ERRORS"
 import {
@@ -24,9 +22,42 @@ import {
   SiteSearchService,
 } from "@endpoints/search/services/siteSearchService"
 import { SearchBodyInterceptor } from "@endpoints/search/services/searchBodyInterceptor"
-import { ESearchGroup } from "@endpoints/search/services/siteSearchService/types/ESearchGroup"
 
-@ApiTags(SWAGGER_DICTIONARY.tags.search)
+const SEARCH_ITEM_EXAMPLE = {
+  itemId: "655f2ab09e1c427b40f604a1",
+  type: "movie",
+  title: { ru: "Космос", en: null },
+  posterUrl: "https://media.example.com/items/cosmos.webp",
+  ratingAverage: 8.5,
+}
+const SEARCH_PAGE_EXAMPLE = {
+  collections: [
+    {
+      collectionId: "655f2ab09e1c427b40f604a2",
+      type: "custom",
+      title: { ru: "Фильмы о космосе", en: null },
+      posterUrl: null,
+      author: {
+        userId: "655f2ab09e1c427b40f604a3",
+        username: "alexorbit",
+        displayName: "Алекс",
+        avatarUrl: null,
+      },
+      isSiteCollection: false,
+      summary: { itemCount: 12, ratingAverage: 8.2, ratingsCount: 6 },
+    },
+  ],
+  users: [
+    {
+      userId: "000000000000000000000001",
+      displayName: "Анна",
+      avatarUrl: "https://cdn.example.com/avatars/anna.webp",
+      username: "orbitfan",
+    },
+  ],
+  nextCursor: null,
+}
+
 @Controller("search")
 class SearchController {
   constructor(private readonly siteSearchService: SiteSearchService) {}
@@ -41,35 +72,54 @@ class SearchController {
     type: SearchBodyDto,
     required: true,
     examples: {
-      byTitle: {
-        summary: "Поиск по названию",
-        value: { search: "Orbit", limit: 10 },
-      },
-      byTags: {
-        summary: "Поиск произведений по нескольким группам тегов",
+      filteredPage: {
+        summary: "Пример запроса (сортировка по названию)",
         value: {
-          items: {
-            entities: { anyOf: [ESearchGroup.ITEMS] },
-            tags: [
-              {
-                anyOf: ["507f1f77bcf86cd799439011", "507f1f77bcf86cd799439012"],
-              },
-              { allOf: ["507f1f77bcf86cd799439013"] },
-            ],
+          search: "Orbit",
+          cursor: "cursorFromPreviousPage",
+          entities: {
+            allOf: ["items"],
+            anyOf: ["collections"],
+            noneOf: ["users"],
           },
-        } satisfies SearchBodyDto,
+          sorting: { sort: "title", direction: "asc", language: "en" },
+          items: {
+            types: {
+              allOf: ["movie"],
+              anyOf: ["movie", "game"],
+              noneOf: ["series"],
+            },
+            rating: { min: 6, max: 10 },
+            tags: {
+              allOf: ["000000000000000000000007"],
+              anyOf: ["000000000000000000000008", "000000000000000000000009"],
+              noneOf: ["00000000000000000000000a"],
+            },
+          },
+          collections: {
+            source: "user",
+            collectionTypes: {
+              allOf: ["custom"],
+              anyOf: ["tag", "custom"],
+              noneOf: ["franchise"],
+            },
+          },
+        },
       },
-      collectionsOnly: {
-        summary: "Поиск только пользовательских коллекций",
+      byRating: {
+        summary: "Пример запроса (сортировка по рейтингу)",
         value: {
-          items: { entities: { anyOf: [ESearchGroup.COLLECTIONS] } },
-          collections: { source: "user" },
-        } satisfies SearchBodyDto,
+          search: "Orbit",
+          entities: { anyOf: ["items", "collections", "users"] },
+          sorting: { sort: "rating", direction: "desc" },
+          items: { types: { anyOf: ["movie", "game"] } },
+        },
       },
     },
   })
   @ApiEndpoint({
     operationId: "SearchController_search",
+    tags: [SWAGGER_DICTIONARY.tags.searchResults],
     summary: SWAGGER_DICTIONARY.search.query,
     description: SWAGGER_DICTIONARY.search.description,
     response: {
@@ -78,42 +128,32 @@ class SearchController {
       description: SWAGGER_DICTIONARY.search.response,
       headers: SWAGGER_RESPONSE_HEADERS.jsonQuery,
       examples: {
-        matches: {
-          summary: "Найдены произведение и коллекция",
+        guest: {
+          summary: "Пример ответа (гость)",
+          value: {
+            items: [{ ...SEARCH_ITEM_EXAMPLE, viewer: null }],
+            ...SEARCH_PAGE_EXAMPLE,
+          },
+        },
+        authenticated: {
+          summary: "Пример ответа (авторизованный пользователь)",
           value: {
             items: [
               {
-                itemId: "655f2ab09e1c427b40f604a1",
-                type: EItemType.MOVIE,
-                title: { ru: "Космос", en: null },
-                posterUrl: "https://media.example.com/items/cosmos.webp",
-                rating: 8.5,
-                viewer: null,
+                ...SEARCH_ITEM_EXAMPLE,
+                viewer: { status: "inProgress", rating: 8 },
               },
             ],
-            collections: [
-              {
-                collectionId: "655f2ab09e1c427b40f604a2",
-                type: ECollectionType.CUSTOM,
-                title: { ru: "Фильмы о космосе", en: null },
-                posterUrl: null,
-                author: {
-                  userId: "655f2ab09e1c427b40f604a3",
-                  displayName: "Алекс",
-                  avatarUrl: null,
-                },
-                isSiteCollection: false,
-                itemCount: 12,
-                ratingAverage: null,
-              },
-            ],
-            users: [],
-            nextCursor: null,
-          } satisfies SearchResponseDto,
+            ...SEARCH_PAGE_EXAMPLE,
+          },
         },
-        noMatches: {
-          summary: "Совпадений нет",
-          value: { items: [], collections: [], users: [], nextCursor: null },
+        byRating: {
+          summary: "Пример ответа (гость, сортировка по рейтингу)",
+          value: {
+            items: [{ ...SEARCH_ITEM_EXAMPLE, viewer: null }],
+            ...SEARCH_PAGE_EXAMPLE,
+            users: [],
+          },
         },
       },
     },

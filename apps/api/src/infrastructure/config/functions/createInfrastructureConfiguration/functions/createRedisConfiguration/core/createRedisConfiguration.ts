@@ -1,5 +1,4 @@
-import { isInt } from "@shared/functions/checks/isInt"
-import { isNonNegativeSafe } from "@shared/functions/checks/isNonNegativeSafe"
+import { isNonNegativeSafeInteger } from "@shared/functions/checks/isNonNegativeSafeInteger"
 import { REGEX } from "@shared/static/REGEX"
 import { getEnvironmentUrl } from "../../getEnvironmentUrl"
 
@@ -15,7 +14,7 @@ const createRedisConfiguration = () => {
 
   const database = databaseValue === "" ? 0 : Number(databaseValue)
 
-  if (!isInt(database) || !isNonNegativeSafe(database)) {
+  if (!isNonNegativeSafeInteger(database)) {
     throw new Error(CONFIG_ERROR_MESSAGES.REDIS_DATABASE)
   }
 

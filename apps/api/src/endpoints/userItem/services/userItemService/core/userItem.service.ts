@@ -29,13 +29,15 @@ import { isNil } from "@shared/functions/checks/isNil"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
 import { requestContext } from "@shared/functions/context/requestContext"
 
-import type { CreateUserItemBodyDto } from "../dto/createUserItem.body"
-import type { ItemUserResponseDto } from "../dto/itemUser.response"
+import type { ItemUserEntryResponseDto } from "../dto/itemUser.response"
 import type { UserItemResponseDto } from "../dto/userItem.response"
 import type { ICreateAttemptProps } from "../types/ICreateAttemptProps"
 import type { IUpdateAttemptProps } from "../types/IUpdateAttemptProps"
 import type { IUpdateUserItemProps } from "../types/IUpdateUserItemProps"
-import type { IMutateUserItemProps } from "../types/IMutateUserItemProps"
+import type {
+  IMutateUserItemProps,
+  TEditableUserItem,
+} from "../types/IMutateUserItemProps"
 import type { IValidateCompletionProps } from "../types/IValidateCompletionProps"
 import { USER_ITEM_SKIP_DURATION_MS } from "../static/USER_ITEM_SKIP_DURATION_MS"
 
@@ -51,19 +53,11 @@ class UserItemService {
     private readonly userItemEventsService: UserItemEventsService,
   ) {}
 
-  async readByItemId(
+  async readViewerEntry(
     accessToken: unknown,
     itemId: Types.ObjectId,
-  ): Promise<ItemUserResponseDto> {
+  ): Promise<ItemUserEntryResponseDto | null> {
     const userId = await this.authenticate(accessToken)
-    const isAvailable = await this.itemRepository.read.checkIsExists({
-      _id: itemId,
-      deletedAt: null,
-    })
-
-    if (!isAvailable) {
-      throw new NotFoundException(DICTIONARY.item.notFound)
-    }
 
     const userItem = await this.userItemRepository.read.findOne(
       { user: userId, item: itemId, ...createCurrentUserItemFilter() },
@@ -71,101 +65,29 @@ class UserItemService {
     )
 
     if (isNil(userItem)) {
-      return { entry: null }
+      return null
     }
 
     const { attempts, ...entry } = this.mapEntry(userItem)
 
     return {
-      entry: {
-        userItemId: userItem._id.toHexString(),
-        ...entry,
-        attempts: attempts.map(({ id, ...attempt }) => ({
-          attemptId: id,
-          ...attempt,
-        })),
-      },
-    }
-  }
-
-  async create(accessToken: unknown, body: CreateUserItemBodyDto) {
-    const userId = await this.authenticate(accessToken)
-    const itemId = new Types.ObjectId(body.itemId)
-    const isAvailable = await this.itemRepository.read.checkIsExists({
-      _id: itemId,
-      deletedAt: null,
-    })
-
-    if (!isAvailable) {
-      throw new NotFoundException(DICTIONARY.userItem.itemNotFound)
-    }
-
-    if (body.status === EUserItemStatus.COMPLETED) {
-      await this.validateCompletion({ itemId, isCompletionRequested: true })
-    }
-
-    try {
-      const userItem = await this.runMutation(async (session) => {
-        await this.userItemRepository.write.deleteByFilter(
-          {
-            user: userId,
-            item: itemId,
-            status: EUserItemStatus.SKIPPED,
-            expiresAt: { $lte: new Date() },
-          },
-          { session },
-        )
-
-        const created = await this.userItemRepository.write.create(
-          {
-            user: userId,
-            item: itemId,
-            status: body.status,
-            expiresAt:
-              body.status === EUserItemStatus.SKIPPED
-                ? new Date(Date.now() + USER_ITEM_SKIP_DURATION_MS)
-                : null,
-            attempts: this.checkRequiresAttempt(body.status)
-              ? [this.createStatusAttempt(body.status)]
-              : [],
-          },
-          { session },
-        )
-        await this.userItemEventsService.publishChanged(
-          {
-            user: userId,
-            item: itemId,
-            before: null,
-            after: created.toObject(),
-          },
-          session,
-        )
-
-        return created
-      })
-
-      return this.mapResponse(userItem)
-    } catch (error) {
-      if (
-        error instanceof mongo.MongoServerError &&
-        error.code === 11000 &&
-        error.keyPattern?.user === 1 &&
-        error.keyPattern?.item === 1
-      ) {
-        throw new ConflictException(DICTIONARY.userItem.alreadyAdded)
-      }
-
-      throw error
+      userItemId: userItem._id.toHexString(),
+      ...entry,
+      attempts: attempts.map(({ id, ...attempt }) => ({
+        attemptId: id,
+        ...attempt,
+      })),
     }
   }
 
   async update(accessToken: unknown, props: IUpdateUserItemProps) {
-    const { body, id } = props
+    const { body, itemId } = props
 
     this.requireChanges(body)
 
     return this.mutate(accessToken, {
-      id,
+      itemId,
+      isCreateAllowed: true,
       mutate: async (userItem, session) => {
         const { status, rating, isFavorite, note } = body
 
@@ -190,17 +112,18 @@ class UserItemService {
         }
 
         if (!isUndefined(note)) {
-          userItem.note = note
+          const trimmedNote = note?.trim() ?? ""
+          userItem.note = trimmedNote === "" ? null : trimmedNote
         }
       },
     })
   }
 
-  async remove(accessToken: unknown, id: Types.ObjectId) {
+  async remove(accessToken: unknown, itemId: Types.ObjectId) {
     const userId = await this.authenticate(accessToken)
     await this.runMutation(async (session) => {
       const removed = await this.userItemRepository.write.deleteByFilter(
-        { _id: id, user: userId },
+        { item: itemId, user: userId },
         { session },
       )
 
@@ -221,10 +144,10 @@ class UserItemService {
   }
 
   async createAttempt(accessToken: unknown, props: ICreateAttemptProps) {
-    const { id, body } = props
+    const { itemId, body } = props
 
     return this.mutate(accessToken, {
-      id,
+      itemId,
       mutate: async (userItem, session) => {
         if (!this.checkRequiresAttempt(userItem.status)) {
           throw new ConflictException(DICTIONARY.userItem.attemptNotAllowed)
@@ -253,12 +176,12 @@ class UserItemService {
   }
 
   async updateAttempt(accessToken: unknown, props: IUpdateAttemptProps) {
-    const { body, id, attemptId } = props
+    const { body, itemId, attemptId } = props
 
     this.requireChanges(body)
 
     return this.mutate(accessToken, {
-      id,
+      itemId,
       mutate: async (userItem, session) => {
         const attempt = userItem.attempts.find((entry) =>
           entry.id.equals(attemptId),
@@ -322,13 +245,13 @@ class UserItemService {
   }
 
   private async mutate(accessToken: unknown, props: IMutateUserItemProps) {
-    const { id, mutate } = props
+    const { itemId, mutate, isCreateAllowed = false } = props
 
     const userId = await this.authenticate(accessToken)
 
     const result = await this.runMutation(async (session) => {
       const filter = {
-        _id: id,
+        item: itemId,
         user: userId,
         ...createCurrentUserItemFilter(),
       }
@@ -339,6 +262,56 @@ class UserItemService {
       )
 
       if (isNil(userItem)) {
+        if (isCreateAllowed) {
+          const isAvailable = await this.itemRepository.read.checkIsExists(
+            { _id: itemId, deletedAt: null },
+            { session },
+          )
+
+          if (!isAvailable) {
+            throw new NotFoundException(DICTIONARY.userItem.itemNotFound)
+          }
+
+          const entry: TEditableUserItem = {
+            user: userId,
+            item: itemId,
+            status: EUserItemStatus.PLANNED,
+            rating: null,
+            isFavorite: false,
+            note: null,
+            expiresAt: null,
+            attempts: [],
+          }
+
+          await mutate(entry, session)
+          this.validateUserItem(entry)
+
+          await this.userItemRepository.write.deleteByFilter(
+            {
+              user: userId,
+              item: itemId,
+              status: EUserItemStatus.SKIPPED,
+              expiresAt: { $lte: new Date() },
+            },
+            { session },
+          )
+
+          const created = await this.userItemRepository.write.create(entry, {
+            session,
+          })
+          await this.userItemEventsService.publishChanged(
+            {
+              user: userId,
+              item: itemId,
+              before: null,
+              after: created.toObject(),
+            },
+            session,
+          )
+
+          return this.mapResponse(created)
+        }
+
         throw new NotFoundException(DICTIONARY.userItem.notFound)
       }
 
@@ -365,6 +338,10 @@ class UserItemService {
         if (!isSeason) {
           throw new BadRequestException(DICTIONARY.userItem.invalidEpisodeUnit)
         }
+      }
+
+      if (!userItem.isModified()) {
+        return this.mapResponse(userItem)
       }
 
       const updated = await this.userItemRepository.write.updateByFilter(
@@ -404,13 +381,12 @@ class UserItemService {
       try {
         return await this.transactionService.run(mutate)
       } catch (error) {
-        const isMetricCreationConflict =
+        const isConcurrentInsert =
           error instanceof mongo.MongoServerError &&
           error.code === 11000 &&
-          ((error.keyPattern?.item === 1 && error.keyPattern?.user !== 1) ||
-            error.keyPattern?.key === 1)
+          (error.keyPattern?.item === 1 || error.keyPattern?.key === 1)
 
-        if (!isMetricCreationConflict || attempt >= 2) {
+        if (!isConcurrentInsert || attempt >= 2) {
           throw error
         }
       }
@@ -464,7 +440,7 @@ class UserItemService {
     }
   }
 
-  private changeStatus(userItem: UserItem, status: EUserItemStatus) {
+  private changeStatus(userItem: TEditableUserItem, status: EUserItemStatus) {
     if (this.checkRequiresAttempt(status) && userItem.attempts.length === 0) {
       userItem.attempts.push(this.createStatusAttempt(status))
     }
@@ -504,7 +480,7 @@ class UserItemService {
     )
   }
 
-  private validateUserItem(userItem: UserItem) {
+  private validateUserItem(userItem: TEditableUserItem) {
     if (
       userItem.status === EUserItemStatus.SKIPPED &&
       (!isNil(userItem.rating) ||

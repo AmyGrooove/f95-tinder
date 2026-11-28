@@ -1,5 +1,5 @@
 import { normalizeEmptyStringToNull } from "@entities/shared/functions/setters/normalizeEmptyStringToNull"
-import { checkIsNonNegativeSafeInteger } from "@entities/shared/functions/checks/checkIsNonNegativeSafeInteger"
+import { isNonNegativeSafeInteger } from "@shared/functions/checks/isNonNegativeSafeInteger"
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose"
 import { Schema as MongooseSchema } from "mongoose"
 import type { Types } from "mongoose"
@@ -24,7 +24,7 @@ class ItemCollection extends MongoEntity {
   @Prop({
     type: Number,
     required: true,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   position: number
 

@@ -13,7 +13,7 @@ interface IItemCollectionCard extends Pick<
 
   ratingAverage?: number | null
   ratingsCount: number
-  viewerItem?: Pick<UserItem, "status" | "rating"> & {
+  viewerItem?: Pick<UserItem, "status" | "rating" | "isFavorite"> & {
     progress: IBriefUserItemProgress | null
   }
 }

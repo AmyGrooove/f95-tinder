@@ -25,7 +25,8 @@ class TagSearchService {
   ) {}
 
   async search(props: TagsBodyDto): Promise<TagsResponseDto> {
-    const { search = "", groups = [], limit = 50, cursor } = props
+    const { search = "", groups = [], cursor } = props
+    const limit = 30
 
     const { maxTotalHits, ungrouped } = TAG_SEARCH_SETTINGS
     const toIndexGroup = (value: ETagGroup | null) => value ?? ungrouped

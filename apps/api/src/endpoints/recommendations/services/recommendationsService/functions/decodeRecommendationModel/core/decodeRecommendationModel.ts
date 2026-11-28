@@ -1,49 +1,20 @@
 import { Types } from "mongoose"
 
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
+import { isRecord } from "@shared/functions/checks/isRecord"
 import { isArray } from "@shared/functions/checks/isArray"
 import { isDate } from "@shared/functions/checks/isDate"
 import { isFiniteNumber } from "@shared/functions/checks/isFiniteNumber"
 import { isInt } from "@shared/functions/checks/isInt"
-import { isObject } from "@shared/functions/checks/isObject"
 import { isString } from "@shared/functions/checks/isString"
 
 import { InvalidRecommendationModelError } from "../../../static/errors/InvalidRecommendationModelError"
 import { MAX_ALS_FACTORS } from "../../../static/MAX_ALS_FACTORS"
 import type { IRecommendationModel } from "../../../types/IRecommendationModel"
 
-const checkIsRecord = (value: unknown): value is Record<string, unknown> => {
-  return isObject(value) && !isArray(value)
-}
-
-const readInt32Array = (buffer: Buffer) => {
-  const size = Int32Array.BYTES_PER_ELEMENT
-  return Int32Array.from({ length: buffer.length / size }, (_, index) =>
-    buffer.readInt32LE(index * size),
-  )
-}
-
-const readFloat32Array = (buffer: Buffer) => {
-  const size = Float32Array.BYTES_PER_ELEMENT
-  return Float32Array.from({ length: buffer.length / size }, (_, index) =>
-    buffer.readFloatLE(index * size),
-  )
-}
-
-const calculateGram = (itemFactors: Float32Array, factors: number) => {
-  const gram = new Float64Array(factors * factors)
-
-  for (let start = 0; start < itemFactors.length; start += factors) {
-    for (let row = 0; row < factors; row += 1) {
-      const itemFactor = itemFactors[start + row]
-      for (let column = 0; column <= row; column += 1) {
-        gram[row * factors + column] += itemFactor * itemFactors[start + column]
-      }
-    }
-  }
-
-  return gram
-}
+import { calculateGram } from "../functions/calculateGram"
+import { readFloat32Array } from "../functions/readFloat32Array"
+import { readInt32Array } from "../functions/readInt32Array"
 
 const decodeRecommendationModel = (
   document: Record<string, unknown>,
@@ -71,7 +42,7 @@ const decodeRecommendationModel = (
     )
   }
 
-  if (!checkIsRecord(itemCF) || !checkIsRecord(als)) {
+  if (!isRecord(itemCF) || !isRecord(als)) {
     throw new InvalidRecommendationModelError(
       DICTIONARY.recommendation.missingModelData,
     )

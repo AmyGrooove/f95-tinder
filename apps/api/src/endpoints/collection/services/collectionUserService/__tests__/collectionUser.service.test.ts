@@ -4,7 +4,11 @@ import { Types } from "mongoose"
 
 import type { CollectionAuthService } from "@endpoints/collection/services/collectionAuthService"
 import type { CollectionRepository } from "@entities/collection/services/collectionRepository"
-import type { ItemCollectionRepository } from "@entities/itemCollection/services/itemCollectionRepository"
+import type { SiteCollectionRatingsStatsRepository } from "@entities/siteStats/services/siteCollectionRatingsStatsRepository"
+import type { ClientSession } from "mongoose"
+import { EUserActivityType } from "@entities/userActivity/schemas/EUserActivityType"
+import type { UserActivityRepository } from "@entities/userActivity/services/userActivityRepository"
+import type { MongoTransactionService } from "@infrastructure/database/services/mongoTransactionService"
 import type { UserCollectionRepository } from "@entities/userCollection/services/userCollectionRepository"
 
 import { CollectionUserService } from "../core/collectionUser.service"
@@ -16,53 +20,83 @@ describe("CollectionUserService", () => {
   const setup = () => {
     const auth = { authenticate: jest.fn(async () => userId) }
     const collections = {
-      findNotDeletedById: jest
-        .fn<() => Promise<{ blocks: [] } | null>>()
-        .mockResolvedValue({ blocks: [] }),
       findNotDeletedAuthorById: jest
         .fn<() => Promise<{ author: Types.ObjectId } | null>>()
         .mockResolvedValue({ author: new Types.ObjectId() }),
     }
     const reactions = {
-      findByUserAndCollection:
-        jest.fn<UserCollectionRepository["findByUserAndCollection"]>(),
+      write: {
+        deleteByFilter:
+          jest.fn<UserCollectionRepository["write"]["deleteByFilter"]>(),
+      },
       upsertReaction: jest.fn<UserCollectionRepository["upsertReaction"]>(),
     }
-    const items = {
-      readAvailableCounts: jest
-        .fn<ItemCollectionRepository["readAvailableCounts"]>()
-        .mockResolvedValue({ completed: 0, total: 0 }),
+    const session = {} as ClientSession
+    const transaction = {
+      run: async (callback: (session: ClientSession) => Promise<void>) =>
+        callback(session),
+    }
+    const activity = { append: jest.fn<UserActivityRepository["append"]>() }
+    const siteRatings = {
+      applyChanges:
+        jest.fn<SiteCollectionRatingsStatsRepository["applyChanges"]>(),
     }
     const service = new CollectionUserService(
       auth as unknown as CollectionAuthService,
       collections as unknown as CollectionRepository,
       reactions as unknown as UserCollectionRepository,
-      items as unknown as ItemCollectionRepository,
+      transaction as unknown as MongoTransactionService,
+      activity as unknown as UserActivityRepository,
+      siteRatings as unknown as SiteCollectionRatingsStatsRepository,
     )
-    return { collections, reactions, service }
+    return { collections, reactions, activity, session, service }
   }
 
-  it("возвращает значения по умолчанию для доступной подборки без реакции", async () => {
-    const { reactions, service } = setup()
-    reactions.findByUserAndCollection.mockResolvedValueOnce(null)
-
-    await expect(service.getUser("token", id)).resolves.toEqual({
-      isFavorite: false,
-      isHidden: false,
-      rating: null,
-      progress: { completed: 0, total: 0 },
-    })
-    expect(reactions.findByUserAndCollection).toHaveBeenCalledWith(userId, id)
-  })
-
-  it("не читает реакцию для недоступной подборки", async () => {
+  it("возвращает 404 при сбросе реакции на недоступную подборку", async () => {
     const { collections, reactions, service } = setup()
-    collections.findNotDeletedById.mockResolvedValueOnce(null)
-
-    await expect(service.getUser("token", id)).rejects.toThrow(
+    collections.findNotDeletedAuthorById.mockResolvedValueOnce(null)
+    await expect(service.resetReaction("token", id)).rejects.toThrow(
       NotFoundException,
     )
-    expect(reactions.findByUserAndCollection).not.toHaveBeenCalled()
+    expect(reactions.write.deleteByFilter).not.toHaveBeenCalled()
+  })
+
+  it("сбрасывает реакцию пользователя и добавляет только изменившиеся значения в историю", async () => {
+    const { reactions, activity, session, service } = setup()
+    reactions.write.deleteByFilter.mockResolvedValueOnce({
+      isFollowed: true,
+      isFavorite: false,
+      rating: 8,
+      isHidden: true,
+    } as NonNullable<
+      Awaited<ReturnType<UserCollectionRepository["write"]["deleteByFilter"]>>
+    >)
+    reactions.write.deleteByFilter.mockResolvedValueOnce(null)
+
+    await service.resetReaction("token", id)
+    await service.resetReaction("token", id)
+    expect(reactions.write.deleteByFilter).toHaveBeenCalledWith(
+      { user: userId, collectionId: id },
+      { session },
+    )
+    expect(reactions.upsertReaction).not.toHaveBeenCalled()
+    expect(activity.append.mock.calls).toEqual([
+      [
+        userId,
+        [
+          {
+            type: EUserActivityType.COLLECTION_FOLLOW,
+            payload: { collection: id, isFollowed: false },
+          },
+          {
+            type: EUserActivityType.COLLECTION_RATING,
+            payload: { collection: id, rating: null },
+          },
+        ],
+        session,
+      ],
+      [userId, [], session],
+    ])
   })
 
   it("запрещает выставлять оценку своей подборке до сохранения реакции", async () => {
@@ -77,18 +111,25 @@ describe("CollectionUserService", () => {
     expect(reactions.upsertReaction).not.toHaveBeenCalled()
   })
 
-  it("возвращает 404, если подборка стала недоступна между чтением и сохранением", async () => {
-    const { reactions, service } = setup()
+  it("записывает первое добавление в избранное в одной транзакции с реакцией", async () => {
+    const { reactions, activity, session, service } = setup()
     const reaction = { isFavorite: true }
     reactions.upsertReaction.mockResolvedValueOnce(null)
 
-    await expect(
-      service.updateReaction("token", { id, reaction }),
-    ).rejects.toThrow(NotFoundException)
-    expect(reactions.upsertReaction).toHaveBeenCalledWith({
+    await service.updateReaction("token", { id, reaction })
+    expect(reactions.upsertReaction).toHaveBeenCalledWith(
+      { userId, collectionId: id, reaction },
+      { session, returnDocument: "before" },
+    )
+    expect(activity.append).toHaveBeenCalledWith(
       userId,
-      collectionId: id,
-      reaction,
-    })
+      [
+        {
+          type: EUserActivityType.COLLECTION_FAVORITE,
+          payload: { collection: id, isFavorite: true },
+        },
+      ],
+      session,
+    )
   })
 })

@@ -4,11 +4,10 @@ const SEARCH_SETTINGS = {
     users: "site_users",
     collections: "site_collections",
   },
-  checkpointKey: "siteSearch:checkpoint:v7",
+  checkpointKey: "siteSearch:checkpoint:v8",
   batchSize: 500,
   candidatePageSize: 200,
   maxTotalHits: 10_000,
-  ungroupedCollectionTag: "ungrouped",
 } as const
 
 export { SEARCH_SETTINGS }

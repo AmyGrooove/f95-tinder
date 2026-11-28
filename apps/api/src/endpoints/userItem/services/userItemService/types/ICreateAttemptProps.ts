@@ -3,7 +3,7 @@ import type { Types } from "mongoose"
 import type { CreateAttemptBodyDto } from "../dto/createAttempt.body"
 
 interface ICreateAttemptProps {
-  id: Types.ObjectId
+  itemId: Types.ObjectId
   body: CreateAttemptBodyDto
 }
 

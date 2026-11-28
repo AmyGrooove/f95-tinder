@@ -2,6 +2,8 @@ import { describe, expect, it, jest } from "@jest/globals"
 import { BadRequestException, NotFoundException } from "@nestjs/common"
 import { Types } from "mongoose"
 
+import type { UserActivityRepository } from "@entities/userActivity/services/userActivityRepository"
+import type { SiteCollectionRatingsStatsRepository } from "@entities/siteStats/services/siteCollectionRatingsStatsRepository"
 import type { StorageService } from "@infrastructure/storage/services/storageService"
 import type { UserRepository } from "@entities/user/services/userRepository"
 import type { UserCollectionRepository } from "@entities/userCollection/services/userCollectionRepository"
@@ -37,6 +39,8 @@ describe("CollectionService", () => {
       {} as StorageService,
       {} as UserCollectionRepository,
       new CollectionPosterEventsService(),
+      {} as UserActivityRepository,
+      {} as SiteCollectionRatingsStatsRepository,
     )
     return { collections, transactions, service }
   }

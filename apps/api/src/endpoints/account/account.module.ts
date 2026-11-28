@@ -3,8 +3,8 @@ import { RedisModule } from "@nestjs-redis/client"
 
 import { AuthModule } from "@endpoints/auth/auth.module"
 import { ItemModule } from "@entities/item/item.module"
-import { UserItemModule } from "@entities/userItem/userItem.module"
 import { UserSessionModule } from "@entities/userSession/userSession.module"
+import { UserSettingsModule } from "@entities/userSettings/userSettings.module"
 import { UserModule } from "@entities/user/user.module"
 import { CacheModule } from "@infrastructure/cache/cache.module"
 import { SecurityModule } from "@infrastructure/security/security.module"
@@ -31,9 +31,9 @@ import { AccountEmailService } from "@endpoints/account/services/accountEmailSer
   imports: [
     AuthModule,
     ItemModule,
-    UserItemModule,
     UserModule,
     UserSessionModule,
+    UserSettingsModule,
     SecurityModule,
     CacheModule,
     MailModule,

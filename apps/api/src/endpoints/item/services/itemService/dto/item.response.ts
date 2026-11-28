@@ -1,14 +1,14 @@
 import {
   ApiExtraModels,
   ApiProperty,
+  ApiPropertyOptional,
   getSchemaPath,
-  OmitType,
 } from "@nestjs/swagger"
 
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
+import { ItemUserEntryResponseDto } from "@endpoints/userItem/services/userItemService"
 import { EAgeRestriction } from "@entities/item/schemas/EAgeRestriction"
 import { EItemType } from "@entities/item/schemas/EItemType"
-import { MediaResponseDto } from "@entities/shared/dto/response/media.response"
 import { ETagGroup } from "@entities/tag/schemas/ETagGroup"
 import { REGEX } from "@shared/static/REGEX"
 
@@ -20,29 +20,23 @@ class ItemLanguageTextResponseDto {
   en: string | null
 }
 
-class ItemMediaResponseDto extends OmitType(MediaResponseDto, ["language"]) {
-  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
-  language: string | null
+class ItemMediaResponseDto {
+  @ApiProperty({ type: [String] })
+  posterUrls: string[]
+
+  @ApiProperty({ type: [String] })
+  screenshotUrls: string[]
+
+  @ApiProperty({ type: [String] })
+  trailerUrls: string[]
 }
 
-class ItemSummaryResponseDto {
-  @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
-  itemId: string
-
+class ItemTitleResponseDto {
   @ApiProperty({ enum: EItemType })
   type: EItemType
 
   @ApiProperty({ type: ItemLanguageTextResponseDto })
   title: ItemLanguageTextResponseDto
-}
-
-class RelatedItemResponseDto extends ItemSummaryResponseDto {
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description: SWAGGER_DICTIONARY.item.posterUrl,
-  })
-  posterUrl: string | null
 }
 
 class ItemTagResponseDto {
@@ -78,9 +72,16 @@ class ItemRelationRoleResponseDto {
   name: ItemLanguageTextResponseDto
 }
 
-class ItemRelationResponseDto {
-  @ApiProperty({ type: RelatedItemResponseDto })
-  item: RelatedItemResponseDto
+class ItemRelationResponseDto extends ItemTitleResponseDto {
+  @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
+  itemId: string
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: SWAGGER_DICTIONARY.item.posterUrl,
+  })
+  posterUrl: string | null
 
   @ApiProperty({
     type: ItemRelationRoleResponseDto,
@@ -140,7 +141,7 @@ class ItemStatusCountsResponseDto {
   dropped: number
 }
 
-class ItemStatsResponseDto {
+class ItemSummaryResponseDto {
   @ApiProperty({
     oneOf: [{ type: "number", minimum: 1, maximum: 10 }, { type: "null" }],
     description: SWAGGER_DICTIONARY.item.rating,
@@ -162,9 +163,27 @@ class ItemStatsResponseDto {
   ItemSeriesResponseDto,
   ItemGameResponseDto,
 )
-class ItemResponseDto extends ItemSummaryResponseDto {
-  @ApiProperty({ type: [ItemMediaResponseDto] })
-  media: ItemMediaResponseDto[]
+class ItemDetailsResponseDto {
+  @ApiProperty({
+    oneOf: [{ $ref: getSchemaPath(ItemMovieResponseDto) }, { type: "null" }],
+  })
+  movie: ItemMovieResponseDto | null
+
+  @ApiProperty({
+    oneOf: [{ $ref: getSchemaPath(ItemSeriesResponseDto) }, { type: "null" }],
+  })
+  series: ItemSeriesResponseDto | null
+
+  @ApiProperty({
+    oneOf: [{ $ref: getSchemaPath(ItemGameResponseDto) }, { type: "null" }],
+  })
+  game: ItemGameResponseDto | null
+}
+
+@ApiExtraModels(ItemUserEntryResponseDto)
+class ItemResponseDto extends ItemTitleResponseDto {
+  @ApiProperty({ type: ItemMediaResponseDto })
+  media: ItemMediaResponseDto
 
   @ApiProperty({ type: ItemLanguageTextResponseDto })
   description: ItemLanguageTextResponseDto
@@ -185,10 +204,10 @@ class ItemResponseDto extends ItemSummaryResponseDto {
   relations: ItemRelationResponseDto[]
 
   @ApiProperty({
-    type: ItemStatsResponseDto,
-    description: SWAGGER_DICTIONARY.item.stats,
+    type: ItemSummaryResponseDto,
+    description: SWAGGER_DICTIONARY.item.summary,
   })
-  stats: ItemStatsResponseDto
+  summary: ItemSummaryResponseDto
 
   @ApiProperty({
     oneOf: [{ type: "string", format: "date-time" }, { type: "null" }],
@@ -203,20 +222,17 @@ class ItemResponseDto extends ItemSummaryResponseDto {
   })
   ageRestriction: EAgeRestriction | null
 
-  @ApiProperty({
-    oneOf: [{ $ref: getSchemaPath(ItemMovieResponseDto) }, { type: "null" }],
-  })
-  movie: ItemMovieResponseDto | null
+  @ApiProperty({ type: ItemDetailsResponseDto })
+  details: ItemDetailsResponseDto
 
-  @ApiProperty({
-    oneOf: [{ $ref: getSchemaPath(ItemSeriesResponseDto) }, { type: "null" }],
+  @ApiPropertyOptional({
+    oneOf: [
+      { $ref: getSchemaPath(ItemUserEntryResponseDto) },
+      { type: "null" },
+    ],
+    description: SWAGGER_DICTIONARY.item.viewer,
   })
-  series: ItemSeriesResponseDto | null
-
-  @ApiProperty({
-    oneOf: [{ $ref: getSchemaPath(ItemGameResponseDto) }, { type: "null" }],
-  })
-  game: ItemGameResponseDto | null
+  viewer?: ItemUserEntryResponseDto | null
 }
 
 export { ItemResponseDto }

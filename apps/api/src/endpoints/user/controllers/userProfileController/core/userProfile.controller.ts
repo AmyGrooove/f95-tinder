@@ -1,5 +1,5 @@
 import { Controller, Get, Param } from "@nestjs/common"
-import { ApiParam, ApiTags } from "@nestjs/swagger"
+import { ApiParam } from "@nestjs/swagger"
 import { Types } from "mongoose"
 
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
@@ -7,26 +7,27 @@ import {
   UserProfileResponseDto,
   UserProfileService,
 } from "@endpoints/user/services/userProfileService"
+import { EUserRole } from "@entities/user/schemas/EUserRole"
 import { MongoObjectIdHandler } from "@infrastructure/database/services/mongoObjectIdHandler"
 import { ApiEndpoint } from "@infrastructure/logger/decorators/ApiEndpoint"
 import { REGEX } from "@shared/static/REGEX"
 
 const { common, tags, user } = SWAGGER_DICTIONARY
 
-@ApiTags(tags.profile)
 @Controller("users")
 class UserProfileController {
   constructor(private readonly userProfileService: UserProfileService) {}
 
-  @Get(":id")
+  @Get(":userId")
   @ApiParam({
-    name: "id",
+    name: "userId",
     type: String,
     description: user.profile.ownerId,
     schema: { type: "string", pattern: REGEX.MONGO_OBJECT_ID.source },
   })
   @ApiEndpoint({
     operationId: "UserProfileController_readProfile",
+    tags: [tags.profileOverview],
     summary: user.profile.summary,
     description: user.profile.description,
     response: {
@@ -35,13 +36,15 @@ class UserProfileController {
       description: user.profile.response,
       examples: {
         publicProfile: {
-          summary: "Профиль со сводкой библиотеки",
+          summary: "Пример ответа",
           value: {
             userId: "507f1f77bcf86cd799439011",
             username: SWAGGER_DICTIONARY.examples.username,
             displayName: SWAGGER_DICTIONARY.examples.displayName,
             avatarUrl: null,
             createdAt: "2026-11-26T12:00:00Z",
+            lastOnlineAt: "2026-11-27T09:30:00Z",
+            role: EUserRole.USER,
             summary: {
               statusCounts: {
                 planned: 2,
@@ -50,7 +53,6 @@ class UserProfileController {
                 completed: 3,
                 dropped: 0,
               },
-              ratingsCount: 3,
               favoritesCount: 1,
             },
           },
@@ -67,8 +69,8 @@ class UserProfileController {
       { status: 500, description: user.profile.internalError },
     ],
   })
-  readProfile(@Param("id", MongoObjectIdHandler) id: Types.ObjectId) {
-    return this.userProfileService.readProfile(id)
+  readProfile(@Param("userId", MongoObjectIdHandler) userId: Types.ObjectId) {
+    return this.userProfileService.readProfile(userId)
   }
 }
 

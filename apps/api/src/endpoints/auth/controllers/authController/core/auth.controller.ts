@@ -8,13 +8,7 @@ import {
   Post,
   Res,
 } from "@nestjs/common"
-import {
-  ApiHeader,
-  ApiConsumes,
-  ApiBody,
-  ApiCookieAuth,
-  ApiTags,
-} from "@nestjs/swagger"
+import { ApiHeader, ApiConsumes, ApiBody, ApiCookieAuth } from "@nestjs/swagger"
 import { Throttle } from "@nestjs/throttler"
 
 import {
@@ -34,7 +28,6 @@ import {
   RegisterResponseDto,
 } from "@endpoints/auth/services/authService"
 
-@ApiTags(SWAGGER_DICTIONARY.tags.auth)
 @Controller("auth")
 class AuthController {
   constructor(
@@ -42,7 +35,7 @@ class AuthController {
     private readonly securityCookieService: SecurityCookieService,
   ) {}
 
-  @Post("login")
+  @Post("login/password")
   @HttpCode(204)
   @Header("Cache-Control", "no-store")
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
@@ -51,7 +44,7 @@ class AuthController {
     required: true,
     examples: {
       passwordLogin: {
-        summary: "Вход по логину и паролю",
+        summary: "Пример запроса",
         value: {
           username: SWAGGER_DICTIONARY.examples.username,
           password: "Example-password-42",
@@ -67,6 +60,7 @@ class AuthController {
   })
   @ApiEndpoint({
     operationId: "AuthController_login",
+    tags: [SWAGGER_DICTIONARY.tags.login],
     summary: SWAGGER_DICTIONARY.auth.login.summary,
     description: SWAGGER_DICTIONARY.auth.login.description,
     response: {
@@ -88,11 +82,11 @@ class AuthController {
         status: 401,
         description: SWAGGER_DICTIONARY.auth.login.errors.status401,
         examples: {
-          invalidCredentials: createSwaggerErrorExample(
-            401,
-            "Неверный логин или пароль",
-            DICTIONARY.auth.invalidLoginCredentials,
-          ),
+          invalidCredentials: createSwaggerErrorExample({
+            status: 401,
+            summary: "Неверный логин или пароль",
+            message: DICTIONARY.auth.invalidLoginCredentials,
+          }),
         },
       },
       { status: 403, description: SWAGGER_DICTIONARY.common.csrfFailed },
@@ -121,7 +115,7 @@ class AuthController {
     required: true,
     examples: {
       codeLogin: {
-        summary: "Вход с демонстрационным кодом",
+        summary: "Пример запроса",
         value: { accessCode: "0123456789abcdef0123456789abcdef" },
       },
     },
@@ -134,6 +128,7 @@ class AuthController {
   })
   @ApiEndpoint({
     operationId: "AuthController_loginByCode",
+    tags: [SWAGGER_DICTIONARY.tags.login],
     summary: SWAGGER_DICTIONARY.auth.loginByCode.summary,
     description: SWAGGER_DICTIONARY.auth.loginByCode.description,
     response: {
@@ -178,6 +173,7 @@ class AuthController {
   @ApiCookieAuth("accessCookie")
   @ApiEndpoint({
     operationId: "AuthController_logout",
+    tags: [SWAGGER_DICTIONARY.tags.logout],
     summary: SWAGGER_DICTIONARY.auth.logout.summary,
     description: SWAGGER_DICTIONARY.auth.logout.description,
     response: {
@@ -220,6 +216,7 @@ class AuthController {
   })
   @ApiEndpoint({
     operationId: "AuthController_register",
+    tags: [SWAGGER_DICTIONARY.tags.registration],
     summary: SWAGGER_DICTIONARY.auth.register.summary,
     description: SWAGGER_DICTIONARY.auth.register.description,
     response: {
@@ -235,7 +232,7 @@ class AuthController {
       },
       examples: {
         newAccount: {
-          summary: "Логин и демонстрационный код доступа",
+          summary: "Пример ответа",
           value: {
             username: SWAGGER_DICTIONARY.examples.username,
             accessCode: "0123456789abcdef0123456789abcdef",

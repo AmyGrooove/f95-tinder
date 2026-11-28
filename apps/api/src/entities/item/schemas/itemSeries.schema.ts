@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose"
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
+import { isUndefined } from "@shared/functions/checks/isUndefined"
 import { isFiniteNumber } from "@shared/functions/checks/isFiniteNumber"
 import { isNil } from "@shared/functions/checks/isNil"
 
@@ -39,7 +40,7 @@ class ItemSeries {
 const ItemSeriesSchema = SchemaFactory.createForClass(ItemSeries)
 
 Object.assign(ItemSeriesSchema.path("lastReleasedEpisodeAt"), {
-  checkRequired: (value: Date | null | undefined) => value !== undefined,
+  checkRequired: (value: Date | null | undefined) => !isUndefined(value),
 })
 
 ItemSeriesSchema.pre("validate", function () {

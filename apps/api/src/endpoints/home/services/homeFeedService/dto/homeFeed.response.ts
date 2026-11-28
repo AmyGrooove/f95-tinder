@@ -1,6 +1,7 @@
 import { ApiExtraModels, ApiProperty, getSchemaPath } from "@nestjs/swagger"
 
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
+import { LIBRARY_CONTINUE_STATUSES } from "@entities/userItem/static/LIBRARY_CONTINUE_STATUSES"
 import { REGEX } from "@shared/static/REGEX"
 
 import { HOME_FEED_BLOCK_ORDER } from "../static/HOME_FEED_BLOCK_ORDER"
@@ -62,6 +63,16 @@ class HomeFeedResponseDto {
     description: SWAGGER_DICTIONARY.home.feedDate,
   })
   dailyFeedDate: string
+
+  @ApiProperty({
+    description: SWAGGER_DICTIONARY.home.libraryContinueStatus,
+    oneOf: [
+      { type: "string", enum: [...LIBRARY_CONTINUE_STATUSES, "none"] },
+      { type: "null" },
+    ],
+  })
+  libraryContinueStatus:
+    (typeof LIBRARY_CONTINUE_STATUSES)[number] | "none" | null
 
   @ApiProperty({
     type: "array",

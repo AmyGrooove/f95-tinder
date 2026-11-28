@@ -1,3 +1,6 @@
+import { isBoolean } from "@shared/functions/checks/isBoolean"
+import { isUndefined } from "@shared/functions/checks/isUndefined"
+import { isObject } from "@shared/functions/checks/isObject"
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose"
 import { Schema as MongooseSchema, Types } from "mongoose"
 
@@ -22,6 +25,24 @@ type TUserActivityEvent =
   | {
       type: EUserActivityType.LIBRARY_FAVORITE_CHANGED
       payload: { item: Types.ObjectId; isFavorite: boolean }
+    }
+  | {
+      type: EUserActivityType.COLLECTION_FOLLOW
+      payload: { collection: Types.ObjectId; isFollowed: boolean }
+    }
+  | {
+      type: EUserActivityType.COLLECTION_RATING
+      payload: { collection: Types.ObjectId; rating: number | null }
+    }
+  | {
+      type: EUserActivityType.COLLECTION_FAVORITE
+      payload: { collection: Types.ObjectId; isFavorite: boolean }
+    }
+  | {
+      type:
+        | EUserActivityType.COLLECTION_CREATED
+        | EUserActivityType.COLLECTION_UPDATED
+      payload: { collection: Types.ObjectId }
     }
 
 @Schema({ collection: "UserActivity" })
@@ -48,35 +69,61 @@ UserActivitySchema.path("payload").validate(function (
   this: UserActivity,
   value: TUserActivityEvent["payload"],
 ) {
-  const isLibraryPayload =
-    value?.item instanceof Types.ObjectId && Object.keys(value).length === 2
+  if (!isObject(value)) {
+    return false
+  }
+
+  const isItem = "item" in value && value.item instanceof Types.ObjectId
+  const isCollection =
+    "collection" in value && value.collection instanceof Types.ObjectId
+  const fieldCount = Object.keys(value).length
 
   switch (this.type) {
     case EUserActivityType.LIBRARY_ITEM_ADDED:
       return (
-        isLibraryPayload &&
+        isItem &&
+        fieldCount === 2 &&
         "status" in value &&
         USER_ITEM_LIBRARY_STATUSES.some((status) => status === value.status)
       )
     case EUserActivityType.LIBRARY_STATUS_CHANGED:
       return (
-        isLibraryPayload &&
+        isItem &&
+        fieldCount === 2 &&
         "status" in value &&
         Object.values(EUserItemStatus).includes(value.status)
       )
     case EUserActivityType.LIBRARY_RATING_CHANGED:
+    case EUserActivityType.COLLECTION_RATING:
       return (
-        isLibraryPayload &&
+        (this.type === EUserActivityType.LIBRARY_RATING_CHANGED
+          ? isItem
+          : isCollection) &&
+        fieldCount === 2 &&
         "rating" in value &&
-        value.rating !== undefined &&
+        !isUndefined(value.rating) &&
         checkIsNullableRating(value.rating)
       )
     case EUserActivityType.LIBRARY_FAVORITE_CHANGED:
+    case EUserActivityType.COLLECTION_FAVORITE:
       return (
-        isLibraryPayload &&
+        (this.type === EUserActivityType.LIBRARY_FAVORITE_CHANGED
+          ? isItem
+          : isCollection) &&
+        fieldCount === 2 &&
         "isFavorite" in value &&
-        typeof value.isFavorite === "boolean"
+        isBoolean(value.isFavorite)
       )
+    case EUserActivityType.COLLECTION_FOLLOW:
+      return (
+        isCollection &&
+        fieldCount === 2 &&
+        "isFollowed" in value &&
+        isBoolean(value.isFollowed)
+      )
+    case EUserActivityType.COLLECTION_CREATED:
+    case EUserActivityType.COLLECTION_UPDATED:
+      return isCollection && fieldCount === 1
     default:
       return false
   }

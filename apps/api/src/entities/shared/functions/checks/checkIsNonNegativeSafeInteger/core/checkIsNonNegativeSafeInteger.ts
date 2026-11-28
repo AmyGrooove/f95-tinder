@@ -1,8 +1,5 @@
-import { isInt } from "@shared/functions/checks/isInt"
-import { isNonNegativeSafe } from "@shared/functions/checks/isNonNegativeSafe"
+import { isNonNegativeSafeInteger } from "@shared/functions/checks/isNonNegativeSafeInteger"
 
-const checkIsNonNegativeSafeInteger = (value: unknown) => {
-  return isInt(value) && isNonNegativeSafe(value)
-}
+const checkIsNonNegativeSafeInteger = isNonNegativeSafeInteger
 
 export { checkIsNonNegativeSafeInteger }

@@ -5,8 +5,7 @@ import { mongo, Types } from "mongoose"
 import type { HydratedDocument, Model, QueryOptions } from "mongoose"
 
 import type { LanguageText } from "@entities/shared/schemas/languageText.schema"
-import { UserCollection } from "@entities/userCollection/schemas/userCollection.schema"
-import { AggregationBuilder } from "@infrastructure/database/services/aggregationBuilder"
+import { calculateItemRatingScore } from "@entities/itemStats/functions/calculateItemRatingScore"
 import { MongoAggregationRepository } from "@infrastructure/database/services/mongoAggregationRepository"
 import { MongoBulkRepository } from "@infrastructure/database/services/mongoBulkRepository"
 import { MongoPaginationRepository } from "@infrastructure/database/services/mongoPaginationRepository"
@@ -21,8 +20,11 @@ import {
   COLLECTION_TYPES,
   ECollectionType,
 } from "../../../schemas/ECollectionType"
-import { createAvailableCollectionMembershipLookup } from "../functions/aggregationPipelines/createAvailableCollectionMembershipLookup"
+import { createAvailableCollectionItemCountsPipeline } from "../functions/aggregationPipelines/createAvailableCollectionItemCountsPipeline"
+import { createAvailableSiteCollectionSamplePipeline } from "../functions/aggregationPipelines/createAvailableSiteCollectionSamplePipeline"
 import type { IUpdateCollectionProps } from "../types/IUpdateCollectionProps"
+import { createCollectionRatingSummariesPipeline } from "../functions/aggregationPipelines/createCollectionRatingSummariesPipeline"
+import { createCollectionRatingTotalsPipeline } from "../functions/aggregationPipelines/createCollectionRatingTotalsPipeline"
 
 @Injectable()
 class CollectionRepository implements OnModuleInit {
@@ -85,10 +87,22 @@ class CollectionRepository implements OnModuleInit {
     )
   }
 
-  findNotDeletedAuthorById(id: Types.ObjectId) {
+  findNotDeletedAuthorById(
+    id: Types.ObjectId,
+    options?: Pick<QueryOptions<Collection>, "session">,
+  ) {
     return this.read.findOne(
       { _id: id, deletedAt: null, type: { $in: COLLECTION_TYPES } },
       { _id: 1, author: 1 },
+      options,
+    )
+  }
+
+  readPosterCardsByIds(ids: Types.ObjectId[]) {
+    return this.read.findMany(
+      { _id: { $in: ids }, deletedAt: null, type: { $in: COLLECTION_TYPES } },
+      { _id: 1, title: 1, media: 1 },
+      { lean: true },
     )
   }
 
@@ -102,18 +116,7 @@ class CollectionRepository implements OnModuleInit {
 
   sampleAvailableSiteCollectionIds(limit: number) {
     return this.aggregation.aggregate<Pick<Collection, "_id">>(
-      new AggregationBuilder()
-        .match({
-          author: null,
-          deletedAt: null,
-          type: ECollectionType.TAG,
-        })
-        .project({ _id: 1, blocks: 1 })
-        .use(createAvailableCollectionMembershipLookup())
-        .match({ "availableMembership.0": { $exists: true } })
-        .project({ _id: 1 })
-        .use({ $sample: { size: limit } })
-        .build(),
+      createAvailableSiteCollectionSamplePipeline(limit),
     )
   }
 
@@ -121,58 +124,46 @@ class CollectionRepository implements OnModuleInit {
     return this.aggregation.aggregate<{
       _id: Types.ObjectId
       itemCount: number
-    }>(
-      new AggregationBuilder()
-        .match({ _id: { $in: ids }, deletedAt: null })
-        .project({ _id: 1, blocks: 1 })
-        .use(
-          createAvailableCollectionMembershipLookup({ isCountRequested: true }),
-        )
-        .project({
-          _id: 1,
-          itemCount: {
-            $ifNull: [{ $first: "$availableMembership.itemCount" }, 0],
+    }>(createAvailableCollectionItemCountsPipeline(ids))
+  }
+
+  async readRatingSummariesByIds(ids: Types.ObjectId[]) {
+    const rows =
+      ids.length === 0
+        ? []
+        : await this.aggregation.aggregate<{
+            _id: Types.ObjectId
+            sum: number
+            ratingsCount: number
+            favoritesCount: number
+            siteRatingAverage: number | null
+          }>(createCollectionRatingSummariesPipeline(ids))
+
+    return new Map(
+      rows.map(
+        ({ _id, sum, ratingsCount, favoritesCount, siteRatingAverage }) => [
+          String(_id),
+          {
+            ratingAverage: calculateItemRatingScore({
+              ratingAverage: ratingsCount === 0 ? null : sum / ratingsCount,
+              ratingsCount,
+              siteRatingAverage,
+            }),
+            ratingsCount,
+            favoritesCount,
           },
-        })
-        .build(),
+        ],
+      ),
     )
   }
 
-  async readRatingAveragesByIds(ids: Types.ObjectId[]) {
-    if (ids.length === 0) {
-      return new Map<string, number | null>()
-    }
+  async readRatingTotals() {
+    const [totals] = await this.aggregation.aggregate<{
+      sum: number
+      count: number
+    }>(createCollectionRatingTotalsPipeline())
 
-    const rows = await this.aggregation.aggregate<{
-      _id: Types.ObjectId
-      ratingAverage: number | null
-    }>(
-      new AggregationBuilder()
-        .match({ _id: { $in: ids }, deletedAt: null })
-        .project({ _id: 1 })
-        .use({
-          $lookup: {
-            from: UserCollection.name,
-            localField: "_id",
-            foreignField: "collectionId",
-            pipeline: [{ $group: { _id: null, average: { $avg: "$rating" } } }],
-            as: "ratings",
-          },
-        })
-        .project({
-          _id: 1,
-          ratingAverage: { $ifNull: [{ $first: "$ratings.average" }, null] },
-        })
-        .build(),
-    )
-
-    return new Map(
-      rows.map((rating) => {
-        const { _id, ratingAverage } = rating
-
-        return [String(_id), ratingAverage]
-      }),
-    )
+    return { sum: totals?.sum ?? 0, count: totals?.count ?? 0 }
   }
 
   async ensureForTag(tag: Types.ObjectId, title: LanguageText) {
@@ -233,7 +224,11 @@ class CollectionRepository implements OnModuleInit {
     )
   }
 
-  softDeleteByAuthor(id: Types.ObjectId, authorId: Types.ObjectId) {
+  softDeleteByAuthor(
+    id: Types.ObjectId,
+    authorId: Types.ObjectId,
+    options: Pick<QueryOptions<Collection>, "session">,
+  ) {
     return this.write.updateByFilter(
       {
         _id: id,
@@ -242,7 +237,7 @@ class CollectionRepository implements OnModuleInit {
         type: { $in: COLLECTION_TYPES },
       },
       { $set: { deletedAt: new Date() } },
-      { projection: { _id: 1 } },
+      { projection: { _id: 1 }, ...options },
     )
   }
 }

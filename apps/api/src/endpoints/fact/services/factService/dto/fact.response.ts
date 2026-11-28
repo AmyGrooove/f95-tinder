@@ -1,6 +1,7 @@
 import { ApiExtraModels, ApiProperty, getSchemaPath } from "@nestjs/swagger"
 
 import { REGEX } from "@shared/static/REGEX"
+import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 
 class FactTextResponseDto {
   @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
@@ -13,6 +14,9 @@ class FactTextResponseDto {
 class FactAuthorResponseDto {
   @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
   userId: string
+
+  @ApiProperty({ type: String })
+  username: string
 
   @ApiProperty({ type: String })
   displayName: string
@@ -31,6 +35,7 @@ class FactResponseDto {
 
   @ApiProperty({
     oneOf: [{ $ref: getSchemaPath(FactAuthorResponseDto) }, { type: "null" }],
+    description: SWAGGER_DICTIONARY.fact.author,
   })
   author: FactAuthorResponseDto | null
 }

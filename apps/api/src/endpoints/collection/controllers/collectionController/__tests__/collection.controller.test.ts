@@ -32,7 +32,7 @@ describe("CollectionController", () => {
       .overrideInterceptor(ImageUploadInterceptor)
       .useValue({})
       .compile()
-    const result = { id: new Types.ObjectId().toHexString() }
+    const result = { collectionId: new Types.ObjectId().toHexString() }
 
     return { controller: moduleRef.get(CollectionController), service, result }
   }

@@ -1,4 +1,4 @@
-import { checkIsNonNegativeSafeInteger } from "@entities/shared/functions/checks/checkIsNonNegativeSafeInteger"
+import { isNonNegativeSafeInteger } from "@shared/functions/checks/isNonNegativeSafeInteger"
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose"
 
 @Schema({
@@ -11,7 +11,7 @@ class RatingDistribution {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   one: number
 
@@ -19,7 +19,7 @@ class RatingDistribution {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   two: number
 
@@ -27,7 +27,7 @@ class RatingDistribution {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   three: number
 
@@ -35,7 +35,7 @@ class RatingDistribution {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   four: number
 
@@ -43,7 +43,7 @@ class RatingDistribution {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   five: number
 
@@ -51,7 +51,7 @@ class RatingDistribution {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   six: number
 
@@ -59,7 +59,7 @@ class RatingDistribution {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   seven: number
 
@@ -67,7 +67,7 @@ class RatingDistribution {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   eight: number
 
@@ -75,7 +75,7 @@ class RatingDistribution {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   nine: number
 
@@ -83,7 +83,7 @@ class RatingDistribution {
     required: true,
     type: Number,
     default: 0,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   ten: number
 }

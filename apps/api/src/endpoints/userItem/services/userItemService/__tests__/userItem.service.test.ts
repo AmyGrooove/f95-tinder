@@ -119,7 +119,7 @@ describe("UserItemService", () => {
         })
       })
       const response = await service.update("token", {
-        id: entry._id,
+        itemId,
         body: { rating },
       })
       expect(response.rating).toBe(rating)
@@ -128,12 +128,20 @@ describe("UserItemService", () => {
     },
   )
 
-  it.each(["create", "skip", "block"] as const)(
-    "сохраняет %s и метрики в одной транзакции",
-    async (operation) => {
-      await service[operation]("token", {
-        itemId: String(itemId),
-        status: EUserItemStatus.PLANNED,
+  it.each([
+    [{ rating: 8 }, EUserItemStatus.PLANNED, 8],
+    [{ status: EUserItemStatus.SKIPPED }, EUserItemStatus.SKIPPED, null],
+    [{ status: EUserItemStatus.BLOCKED }, EUserItemStatus.BLOCKED, null],
+  ] as const)(
+    "создаёт запись по PATCH %j и передаёт метрики в той же транзакции",
+    async (body, status, rating) => {
+      findOne.mockResolvedValueOnce(null)
+      const created = await service.update("token", { itemId, body })
+      expect(created).toMatchObject({
+        status,
+        rating,
+        isFavorite: false,
+        note: null,
       })
       expect(create.mock.calls[0][1]).toEqual({ session })
       expect(deleteByFilter.mock.calls[0][1]).toEqual({ session })
@@ -141,7 +149,7 @@ describe("UserItemService", () => {
         expect.objectContaining({
           itemId,
           previous: null,
-          next: expect.objectContaining({ rating: null }),
+          next: expect.objectContaining({ status, rating }),
           session,
         }),
       )
@@ -153,7 +161,7 @@ describe("UserItemService", () => {
     "сохраняет новое избранное %s и передаёт независимые состояния",
     async (isFavorite) => {
       entry.isFavorite = !isFavorite
-      await service.update("token", { id: entry._id, body: { isFavorite } })
+      await service.update("token", { itemId, body: { isFavorite } })
       expect(updateMetrics).toHaveBeenCalledWith(
         expect.objectContaining({
           previous: expect.objectContaining({ isFavorite: !isFavorite }),
@@ -168,10 +176,13 @@ describe("UserItemService", () => {
     { rating: 8 },
     { isFavorite: false },
     { status: EUserItemStatus.BLOCKED },
-  ])("передаёт состояния для расчёта метрик при обновлении %j", async (body) => {
-    await service.update("token", { id: entry._id, body })
-    expect(updateMetrics).toHaveBeenCalledTimes(1)
-  })
+  ])(
+    "передаёт состояния для расчёта метрик при обновлении %j",
+    async (body) => {
+      await service.update("token", { itemId, body })
+      expect(updateMetrics).toHaveBeenCalledTimes(1)
+    },
+  )
 
   it.each(["create", "update"] as const)(
     "передаёт все завершённые попытки при %s",
@@ -187,12 +198,12 @@ describe("UserItemService", () => {
       }))
       if (operation === "create") {
         await service.createAttempt("token", {
-          id: entry._id,
+          itemId,
           body: { isCompleted: true },
         })
       } else {
         await service.updateAttempt("token", {
-          id: entry._id,
+          itemId,
           attemptId: entry.attempts[0].id,
           body: { isCompleted: false },
         })
@@ -211,7 +222,7 @@ describe("UserItemService", () => {
   it("учитывает первую завершённую попытку через смену статуса", async () => {
     entry.rating = null
     await service.update("token", {
-      id: entry._id,
+      itemId,
       body: { status: EUserItemStatus.COMPLETED },
     })
     expect(updateMetrics).toHaveBeenCalledWith(
@@ -225,9 +236,9 @@ describe("UserItemService", () => {
   })
 
   it("удаляет запись и вычитает её вклад в той же session", async () => {
-    await service.remove("token", entry._id)
+    await service.remove("token", itemId)
     expect(deleteByFilter).toHaveBeenCalledWith(
-      { _id: entry._id, user: userId },
+      { item: itemId, user: userId },
       { session },
     )
     expect(updateMetrics).toHaveBeenCalledWith(
@@ -242,7 +253,7 @@ describe("UserItemService", () => {
 
   it("не обновляет метрики при удалении отсутствующей записи", async () => {
     deleteByFilter.mockResolvedValue(null)
-    await expect(service.remove("token", entry._id)).rejects.toBeInstanceOf(
+    await expect(service.remove("token", itemId)).rejects.toBeInstanceOf(
       NotFoundException,
     )
     expect(updateMetrics).not.toHaveBeenCalled()
@@ -251,7 +262,7 @@ describe("UserItemService", () => {
   it("не записывает метрики при недопустимом переходе в skipped", async () => {
     await expect(
       service.update("token", {
-        id: entry._id,
+        itemId,
         body: { status: EUserItemStatus.SKIPPED, rating: 10 },
       }),
     ).rejects.toBeInstanceOf(ConflictException)
@@ -275,7 +286,7 @@ describe("UserItemService", () => {
         })
       }
       await expect(
-        service.update("token", { id: entry._id, body: { rating: 10 } }),
+        service.update("token", { itemId, body: { rating: 10 } }),
       ).rejects.toBe(error)
       expect(isCommitted).toBe(false)
     },
@@ -287,7 +298,7 @@ describe("UserItemService", () => {
       run.mockRejectedValueOnce(
         new mongo.MongoServerError({ code: 11000, keyPattern }),
       )
-      await service.update("token", { id: entry._id, body: { rating: 9 } })
+      await service.update("token", { itemId, body: { rating: 9 } })
       expect(run).toHaveBeenCalledTimes(2)
     },
   )
@@ -302,25 +313,28 @@ describe("UserItemService", () => {
       .mockRejectedValueOnce(error)
       .mockRejectedValueOnce(error)
     await expect(
-      service.update("token", { id: entry._id, body: { rating: 9 } }),
+      service.update("token", { itemId, body: { rating: 9 } }),
     ).rejects.toBe(error)
     expect(run).toHaveBeenCalledTimes(3)
   })
 
-  it("не повторяет конфликт уникальности UserItem и возвращает 409", async () => {
+  it("повторяет конфликт первого сохранения пары и обновляет победившую запись", async () => {
+    findOne.mockResolvedValueOnce(null)
     create.mockRejectedValueOnce(
       new mongo.MongoServerError({
         code: 11000,
         keyPattern: { user: 1, item: 1 },
       }),
     )
-    await expect(
-      service.create("token", {
-        itemId: String(itemId),
-        status: EUserItemStatus.PLANNED,
-      }),
-    ).rejects.toBeInstanceOf(ConflictException)
-    expect(run).toHaveBeenCalledTimes(1)
-    expect(updateMetrics).not.toHaveBeenCalled()
+
+    const result = await service.update("token", {
+      itemId,
+      body: { isFavorite: true },
+    })
+
+    expect(result).toMatchObject({ rating: 8, isFavorite: true })
+    expect(run).toHaveBeenCalledTimes(2)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(updateMetrics).toHaveBeenCalledTimes(1)
   })
 })

@@ -3,7 +3,7 @@ const SWAGGER_DICTIONARY = {
     caseInsensitiveIds: "Идентификаторы уникальны без учёта регистра",
   },
   health: {
-    tag: "Работоспособность",
+    tag: { name: "Состояние API", parent: "Админка" },
     getHealth: {
       summary: "Получить состояние работоспособности API",
       operationDescription:

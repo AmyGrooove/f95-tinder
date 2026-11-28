@@ -1,6 +1,7 @@
 import { ApiProperty } from "@nestjs/swagger"
 
 import { EUserRole } from "@entities/user/schemas/EUserRole"
+import { ELanguage } from "@entities/shared/schemas/ELanguage"
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 
 class WhoamiUserResponseDto {
@@ -29,18 +30,17 @@ class WhoamiUserResponseDto {
   avatarUrl: string | null
 
   @ApiProperty({
-    description: SWAGGER_DICTIONARY.account.dto.whoamiUserResponse.email,
-    type: String,
-    nullable: true,
-    format: "email",
-  })
-  email: string | null
-
-  @ApiProperty({
     description: SWAGGER_DICTIONARY.account.dto.whoamiUserResponse.role,
     enum: EUserRole,
   })
   role: EUserRole
+
+  @ApiProperty({
+    description: SWAGGER_DICTIONARY.account.dto.whoamiUserResponse.language,
+    enum: ELanguage,
+    example: ELanguage.RUSSIAN,
+  })
+  language: ELanguage
 }
 
 export { WhoamiUserResponseDto }

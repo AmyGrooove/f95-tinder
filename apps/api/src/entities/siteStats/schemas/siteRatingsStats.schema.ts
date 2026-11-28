@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose"
 
-import { checkIsNonNegativeSafeInteger } from "@entities/shared/functions/checks/checkIsNonNegativeSafeInteger"
+import { isNonNegativeSafeInteger } from "@shared/functions/checks/isNonNegativeSafeInteger"
 import { MongoEntity } from "@infrastructure/database/types/MongoEntity"
 import { isFiniteNumber } from "@shared/functions/checks/isFiniteNumber"
 import { isNil } from "@shared/functions/checks/isNil"
@@ -8,16 +8,14 @@ import { isNil } from "@shared/functions/checks/isNil"
 import type { ESiteStatsKey } from "./ESiteStatsKey"
 
 @Schema()
-class SiteRatingsStats extends MongoEntity {
-  declare key: ESiteStatsKey.RATINGS
-
+class SiteRatingTotals extends MongoEntity {
   @Prop({ type: Number, required: true, min: 0, validate: isFiniteNumber })
   sum: number
 
   @Prop({
     type: Number,
     required: true,
-    validate: checkIsNonNegativeSafeInteger,
+    validate: isNonNegativeSafeInteger,
   })
   count: number
 
@@ -30,6 +28,11 @@ class SiteRatingsStats extends MongoEntity {
   average: number | null
 }
 
+@Schema()
+class SiteRatingsStats extends SiteRatingTotals {
+  declare key: ESiteStatsKey.RATINGS
+}
+
 const SiteRatingsStatsSchema = SchemaFactory.createForClass(SiteRatingsStats)
 
-export { SiteRatingsStats, SiteRatingsStatsSchema }
+export { SiteRatingsStats, SiteRatingsStatsSchema, SiteRatingTotals }

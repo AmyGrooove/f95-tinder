@@ -1,7 +1,6 @@
 export { AccountService } from "./core/account.service"
 export { DisplayNameBodyDto } from "./dto/displayName.body"
+export { AccountSettingsBodyDto } from "./dto/accountSettings.body"
 export { UsernameBodyDto } from "./dto/username.body"
 export { WhoamiResponseDto } from "./dto/whoami.response"
-export { LibraryContinueBodyDto } from "./dto/libraryContinue.body"
-export { LibraryContinueResponseDto } from "./dto/libraryContinue.response"
 export { PasswordBodyDto } from "./dto/password.body"

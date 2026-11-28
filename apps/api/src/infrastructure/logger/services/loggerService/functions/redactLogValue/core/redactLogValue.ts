@@ -1,6 +1,5 @@
 import { REGEX } from "@shared/static/REGEX"
 import { isArray } from "@shared/functions/checks/isArray"
-import { isNil } from "@shared/functions/checks/isNil"
 import { isObject } from "@shared/functions/checks/isObject"
 
 const redactLogValue = (
@@ -11,7 +10,7 @@ const redactLogValue = (
     return value.toString()
   }
 
-  if (isNil(value) || !isObject(value)) {
+  if (!isObject(value)) {
     return value
   }
 

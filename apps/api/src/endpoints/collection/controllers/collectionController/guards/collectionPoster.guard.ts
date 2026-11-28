@@ -13,9 +13,9 @@ class CollectionPosterGuard implements CanActivate {
   async canActivate(context: ExecutionContext) {
     const request = context
       .switchToHttp()
-      .getRequest<FastifyRequest<{ Params: { id: string } }>>()
+      .getRequest<FastifyRequest<{ Params: { collectionId: string } }>>()
     if (
-      !REGEX.MONGO_OBJECT_ID.test(request.params.id) ||
+      !REGEX.MONGO_OBJECT_ID.test(request.params.collectionId) ||
       !request.isMultipart()
     ) {
       throw new BadRequestException(DICTIONARY.collection.invalidPosterRequest)
@@ -25,7 +25,7 @@ class CollectionPosterGuard implements CanActivate {
     )?.[1]
     await this.collectionService.getOwnedCollection(
       accessToken,
-      new Types.ObjectId(request.params.id),
+      new Types.ObjectId(request.params.collectionId),
     )
     return true
   }

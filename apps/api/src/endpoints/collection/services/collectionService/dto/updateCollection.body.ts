@@ -14,13 +14,19 @@ import {
 import { ECollectionType } from "@entities/collection/schemas/ECollectionType"
 import { LanguageTextBodyDto } from "@entities/shared/dto/body/languageText.body"
 import { MediaBodyDto } from "@entities/shared/dto/body/media.body"
+import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
 
 import { CollectionBlockChangesBodyDto } from "./collectionBlockChanges.body"
 import { CollectionItemChangesBodyDto } from "./collectionItemChanges.body"
 
 class UpdateCollectionBodyDto {
-  @ApiProperty({ type: Number, minimum: 0, maximum: Number.MAX_SAFE_INTEGER })
+  @ApiProperty({
+    type: Number,
+    minimum: 0,
+    maximum: Number.MAX_SAFE_INTEGER,
+    description: SWAGGER_DICTIONARY.collection.updateVersion,
+  })
   @IsInt()
   @Min(0)
   @Max(Number.MAX_SAFE_INTEGER)

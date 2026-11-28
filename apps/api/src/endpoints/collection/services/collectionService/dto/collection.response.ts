@@ -1,6 +1,7 @@
 import {
   ApiExtraModels,
   ApiProperty,
+  ApiPropertyOptional,
   OmitType,
   getSchemaPath,
 } from "@nestjs/swagger"
@@ -9,13 +10,15 @@ import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 import { ECollectionType } from "@entities/collection/schemas/ECollectionType"
 
 import { LanguageTextResponseDto } from "@entities/shared/dto/response/languageText.response"
-import { MediaResponseDto } from "@entities/shared/dto/response/media.response"
 import { GroupBlockResponseDto } from "./groupBlock.response"
 import { TextBlockResponseDto } from "./textBlock.response"
 
 class CollectionAuthorResponseDto {
   @ApiProperty({ type: String })
   userId: string
+
+  @ApiProperty({ type: String })
+  username: string
 
   @ApiProperty({ type: String, nullable: true })
   avatarUrl: string | null
@@ -38,16 +41,60 @@ class CollectionTextBlockResponseDto extends OmitType(TextBlockResponseDto, [
   blockId: string
 }
 
+class CollectionDetailsSummaryResponseDto {
+  @ApiProperty({ type: "integer", minimum: 0 })
+  itemCount: number
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    minimum: 1,
+    maximum: 10,
+    description: SWAGGER_DICTIONARY.collection.ratingAverage,
+  })
+  ratingAverage: number | null
+
+  @ApiProperty({ type: "integer", minimum: 0 })
+  ratingsCount: number
+
+  @ApiProperty({ type: "integer", minimum: 0 })
+  favoritesCount: number
+}
+
+class CollectionViewerResponseDto {
+  @ApiProperty({ type: Boolean })
+  isFavorite: boolean
+
+  @ApiProperty({
+    type: Boolean,
+    description: SWAGGER_DICTIONARY.collection.isFollowed,
+  })
+  isFollowed: boolean
+
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 10, nullable: true })
+  rating: number | null
+
+  @ApiProperty({ type: Boolean })
+  isHidden: boolean
+
+  @ApiProperty({
+    type: "integer",
+    minimum: 0,
+    description: SWAGGER_DICTIONARY.collection.userProgress,
+  })
+  progress: number
+}
+
 @ApiExtraModels(CollectionGroupBlockResponseDto, CollectionTextBlockResponseDto)
 class CollectionResponseDto {
-  @ApiProperty({ type: Number, minimum: 0, maximum: Number.MAX_SAFE_INTEGER })
-  version: number
-
-  @ApiProperty({ type: String })
-  collectionId: string
-
   @ApiProperty({ type: CollectionAuthorResponseDto, nullable: true })
   author: CollectionAuthorResponseDto | null
+
+  @ApiProperty({
+    type: Boolean,
+    description: SWAGGER_DICTIONARY.collection.isSiteCollection,
+  })
+  isSiteCollection: boolean
 
   @ApiProperty({ enum: ECollectionType })
   type: ECollectionType
@@ -64,9 +111,6 @@ class CollectionResponseDto {
     description: SWAGGER_DICTIONARY.collection.posterUrl,
   })
   posterUrl: string | null
-
-  @ApiProperty({ type: [MediaResponseDto] })
-  media: MediaResponseDto[]
 
   @ApiProperty({
     type: "array",
@@ -92,17 +136,14 @@ class CollectionResponseDto {
   @ApiProperty({ type: String, format: "date-time" })
   updatedAt: string
 
-  @ApiProperty({ type: "integer", minimum: 0 })
-  itemCount: number
+  @ApiProperty({ type: CollectionDetailsSummaryResponseDto })
+  summary: CollectionDetailsSummaryResponseDto
 
-  @ApiProperty({ type: Number, nullable: true, minimum: 1, maximum: 10 })
-  ratingAverage: number | null
-
-  @ApiProperty({ type: "integer", minimum: 0 })
-  ratingsCount: number
-
-  @ApiProperty({ type: "integer", minimum: 0 })
-  favoritesCount: number
+  @ApiPropertyOptional({
+    type: CollectionViewerResponseDto,
+    description: SWAGGER_DICTIONARY.collection.viewer,
+  })
+  viewer?: CollectionViewerResponseDto
 }
 
 export { CollectionResponseDto }

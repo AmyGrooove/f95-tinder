@@ -10,13 +10,7 @@ import {
   Patch,
   Post,
 } from "@nestjs/common"
-import {
-  ApiConsumes,
-  ApiBody,
-  ApiCookieAuth,
-  ApiParam,
-  ApiTags,
-} from "@nestjs/swagger"
+import { ApiConsumes, ApiBody, ApiCookieAuth, ApiParam } from "@nestjs/swagger"
 import { Types } from "mongoose"
 
 import {
@@ -26,7 +20,6 @@ import {
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 
 import {
-  CreateUserItemBodyDto,
   UpdateUserItemBodyDto,
   CreateAttemptBodyDto,
   UpdateAttemptBodyDto,
@@ -35,76 +28,38 @@ import {
 import { MongoObjectIdHandler } from "@infrastructure/database/services/mongoObjectIdHandler"
 import { USER_ITEM_ERRORS } from "../static/USER_ITEM_ERRORS"
 
-@ApiTags(SWAGGER_DICTIONARY.tags.userItems)
 @ApiCookieAuth("accessCookie")
-@Controller("userItems")
+@Controller("item/:itemId/user")
 class UserItemController {
   constructor(private readonly userItemService: UserItemService) {}
 
-  @Post()
-  @HttpCode(204)
-  @ApiConsumes("application/json", "application/x-www-form-urlencoded")
-  @ApiBody({
-    type: CreateUserItemBodyDto,
-    required: true,
-    examples: {
-      planned: {
-        summary: "Добавить произведение в планы",
-        value: { itemId: "507f1f77bcf86cd799439011", status: "planned" },
-      },
-      skipped: {
-        summary: "Пропустить произведение на 90 суток",
-        value: { itemId: "507f1f77bcf86cd799439011", status: "skipped" },
-      },
-      blocked: {
-        summary: "Исключить произведение из рекомендаций бессрочно",
-        value: { itemId: "507f1f77bcf86cd799439011", status: "blocked" },
-      },
-    },
-  })
-  @ApiEndpoint({
-    operationId: "UserItemController_create",
-    summary: SWAGGER_DICTIONARY.userItem.create,
-    description: SWAGGER_DICTIONARY.userItem.createDescription,
-    response: {
-      status: 204,
-      description: SWAGGER_DICTIONARY.userItem.response,
-      headers: SWAGGER_RESPONSE_HEADERS.noStore,
-    },
-    errors: USER_ITEM_ERRORS.create,
-  })
-  @Header("Cache-Control", "no-store")
-  async create(
-    @Cookies("__Host-accessToken") accessToken: unknown,
-    @Body() body: CreateUserItemBodyDto,
-  ) {
-    await this.userItemService.create(accessToken, body)
-  }
-
-  @Patch(":id")
+  @Patch()
   @HttpCode(204)
   @ApiParam({
-    name: "id",
+    name: "itemId",
     type: String,
-    description: SWAGGER_DICTIONARY.userItem.id,
+    description: SWAGGER_DICTIONARY.item.id,
     schema: { type: "string", pattern: REGEX.MONGO_OBJECT_ID.source },
   })
   @ApiConsumes("application/json")
   @ApiBody({
     type: UpdateUserItemBodyDto,
+    required: true,
     examples: {
-      setRating: {
-        summary: "Поставить оценку",
-        value: { rating: 8 },
-      },
-      clearRating: {
-        summary: "Снять оценку",
-        value: { rating: null },
+      details: {
+        summary: "Пример запроса",
+        value: {
+          status: "completed",
+          rating: 8,
+          isFavorite: true,
+          note: "Пересмотреть позже",
+        },
       },
     },
   })
   @ApiEndpoint({
     operationId: "UserItemController_update",
+    tags: [SWAGGER_DICTIONARY.tags.userItemEntry],
     summary: SWAGGER_DICTIONARY.userItem.update,
     description: SWAGGER_DICTIONARY.userItem.partialUpdate,
     response: {
@@ -117,22 +72,23 @@ class UserItemController {
   @Header("Cache-Control", "no-store")
   async update(
     @Cookies("__Host-accessToken") accessToken: unknown,
-    @Param("id", MongoObjectIdHandler) id: Types.ObjectId,
+    @Param("itemId", MongoObjectIdHandler) itemId: Types.ObjectId,
     @Body() body: UpdateUserItemBodyDto,
   ) {
-    await this.userItemService.update(accessToken, { id, body })
+    await this.userItemService.update(accessToken, { itemId, body })
   }
 
-  @Delete(":id")
+  @Delete()
   @HttpCode(204)
   @ApiParam({
-    name: "id",
+    name: "itemId",
     type: String,
-    description: SWAGGER_DICTIONARY.userItem.id,
+    description: SWAGGER_DICTIONARY.item.id,
     schema: { type: "string", pattern: REGEX.MONGO_OBJECT_ID.source },
   })
   @ApiEndpoint({
     operationId: "UserItemController_remove",
+    tags: [SWAGGER_DICTIONARY.tags.userItemEntry],
     summary: SWAGGER_DICTIONARY.userItem.remove,
     description: SWAGGER_DICTIONARY.userItem.removeDescription,
     response: {
@@ -145,31 +101,38 @@ class UserItemController {
   @Header("Cache-Control", "no-store")
   remove(
     @Cookies("__Host-accessToken") accessToken: unknown,
-    @Param("id", MongoObjectIdHandler) id: Types.ObjectId,
+    @Param("itemId", MongoObjectIdHandler) itemId: Types.ObjectId,
   ) {
-    return this.userItemService.remove(accessToken, id)
+    return this.userItemService.remove(accessToken, itemId)
   }
 
-  @Post(":id/attempts")
+  @Post("attempts")
   @HttpCode(204)
   @ApiParam({
-    name: "id",
+    name: "itemId",
     type: String,
-    description: SWAGGER_DICTIONARY.userItem.id,
+    description: SWAGGER_DICTIONARY.item.id,
     schema: { type: "string", pattern: REGEX.MONGO_OBJECT_ID.source },
   })
   @ApiConsumes("application/json")
   @ApiBody({
     type: CreateAttemptBodyDto,
     examples: {
-      viewingProgress: {
-        summary: "Попытка с прогрессом просмотра",
-        value: { progress: 35, unit: "minute" },
+      completedViewing: {
+        summary: "Пример запроса",
+        value: {
+          isCompleted: true,
+          progress: 104,
+          unit: "minute",
+          startedAt: "2026-11-25T12:00:00Z",
+          completedAt: "2026-11-26T12:00:00Z",
+        },
       },
     },
   })
   @ApiEndpoint({
     operationId: "UserItemController_createAttempt",
+    tags: [SWAGGER_DICTIONARY.tags.userItemAttempts],
     summary: SWAGGER_DICTIONARY.userItem.createAttempt,
     description: SWAGGER_DICTIONARY.userItem.createAttemptDescription,
     response: {
@@ -182,18 +145,18 @@ class UserItemController {
   @Header("Cache-Control", "no-store")
   async createAttempt(
     @Cookies("__Host-accessToken") accessToken: unknown,
-    @Param("id", MongoObjectIdHandler) id: Types.ObjectId,
+    @Param("itemId", MongoObjectIdHandler) itemId: Types.ObjectId,
     @Body() body: CreateAttemptBodyDto,
   ) {
-    await this.userItemService.createAttempt(accessToken, { id, body })
+    await this.userItemService.createAttempt(accessToken, { itemId, body })
   }
 
-  @Patch(":id/attempts/:attemptId")
+  @Patch("attempts/:attemptId")
   @HttpCode(204)
   @ApiParam({
-    name: "id",
+    name: "itemId",
     type: String,
-    description: SWAGGER_DICTIONARY.userItem.id,
+    description: SWAGGER_DICTIONARY.item.id,
     schema: { type: "string", pattern: REGEX.MONGO_OBJECT_ID.source },
   })
   @ApiParam({
@@ -203,8 +166,24 @@ class UserItemController {
     schema: { type: "string", pattern: REGEX.MONGO_OBJECT_ID.source },
   })
   @ApiConsumes("application/json")
+  @ApiBody({
+    type: UpdateAttemptBodyDto,
+    examples: {
+      completedViewing: {
+        summary: "Пример запроса",
+        value: {
+          isCompleted: true,
+          progress: 104,
+          unit: "minute",
+          startedAt: "2026-11-25T12:00:00Z",
+          completedAt: "2026-11-26T12:00:00Z",
+        },
+      },
+    },
+  })
   @ApiEndpoint({
     operationId: "UserItemController_updateAttempt",
+    tags: [SWAGGER_DICTIONARY.tags.userItemAttempts],
     summary: SWAGGER_DICTIONARY.userItem.updateAttempt,
     description: SWAGGER_DICTIONARY.userItem.updateAttemptDescription,
     response: {
@@ -217,12 +196,12 @@ class UserItemController {
   @Header("Cache-Control", "no-store")
   async updateAttempt(
     @Cookies("__Host-accessToken") accessToken: unknown,
-    @Param("id", MongoObjectIdHandler) id: Types.ObjectId,
+    @Param("itemId", MongoObjectIdHandler) itemId: Types.ObjectId,
     @Param("attemptId", MongoObjectIdHandler) attemptId: Types.ObjectId,
     @Body() body: UpdateAttemptBodyDto,
   ) {
     await this.userItemService.updateAttempt(accessToken, {
-      id,
+      itemId,
       attemptId,
       body,
     })

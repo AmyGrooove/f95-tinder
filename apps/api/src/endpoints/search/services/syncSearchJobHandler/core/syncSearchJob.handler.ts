@@ -10,10 +10,10 @@ import { ItemRepository } from "@entities/item/services/itemRepository"
 import { calculateItemRatingScore } from "@entities/itemStats/functions/calculateItemRatingScore"
 import { COLLECTION_TYPES } from "@entities/collection/schemas/ECollectionType"
 import { CollectionRepository } from "@entities/collection/services/collectionRepository"
+import { checkIsSiteCollection } from "@entities/collection/functions/checkIsSiteCollection"
 import { UserRepository } from "@entities/user/services/userRepository"
 import { SiteRatingsStatsRepository } from "@entities/siteStats/services/siteRatingsStatsRepository"
 import { ETagGroup } from "@entities/tag/schemas/ETagGroup"
-import { TagRepository } from "@entities/tag/services/tagRepository"
 import { CacheService } from "@infrastructure/cache/services/cacheService"
 import { JobHandler } from "@infrastructure/jobs/decorators/JobHandler"
 import type { IJobContext } from "@infrastructure/jobs/types/IJobContext"
@@ -42,7 +42,6 @@ class SyncSearchJobHandler implements IJobHandler<null> {
     private readonly collectionRepository: CollectionRepository,
     private readonly userRepository: UserRepository,
     private readonly siteRatingsStatsRepository: SiteRatingsStatsRepository,
-    private readonly tagRepository: TagRepository,
     private readonly storageService: StorageService,
   ) {}
 
@@ -167,6 +166,9 @@ class SyncSearchJobHandler implements IJobHandler<null> {
           ],
           sortableAttributes: [
             "id",
+            `sortTitle.${ELanguage.RUSSIAN}`,
+            `sortTitle.${ELanguage.ENGLISH}`,
+            "updatedAt",
             "releaseDate",
             "hasReleaseDate",
             "latestReleaseDate",
@@ -251,7 +253,7 @@ class SyncSearchJobHandler implements IJobHandler<null> {
         index: SEARCH_SETTINGS.indexes.collections,
         options: {
           searchableAttributes: ["title", "description"],
-          filterableAttributes: ["id", "type", "authorId", "tagGroup"],
+          filterableAttributes: ["id", "type", "isSiteCollection"],
           sortableAttributes: [
             "id",
             `sortTitle.${ELanguage.RUSSIAN}`,
@@ -260,7 +262,15 @@ class SyncSearchJobHandler implements IJobHandler<null> {
             "hasRating",
             "ratingAverage",
           ],
-          displayedAttributes: ["id", "type", "title", "media", "authorId"],
+          displayedAttributes: [
+            "id",
+            "type",
+            "title",
+            "media",
+            "authorId",
+            "ratingAverage",
+            "ratingsCount",
+          ],
           pagination,
           typoTolerance,
           rankingRules,
@@ -278,74 +288,54 @@ class SyncSearchJobHandler implements IJobHandler<null> {
               description: 1,
               media: 1,
               author: 1,
-              tag: 1,
               deletedAt: 1,
               updatedAt: 1,
             },
             { sort: { _id: 1 }, limit: SEARCH_SETTINGS.batchSize },
           )
-          const availableCollections = collections.filter((collection) => {
-            const { deletedAt } = collection
+          const ratings =
+            await this.collectionRepository.readRatingSummariesByIds(
+              collections.flatMap(({ _id, deletedAt }) =>
+                isNil(deletedAt) ? [_id] : [],
+              ),
+            )
 
-            return isNil(deletedAt)
-          })
-          const tagIds = availableCollections.flatMap((collection) => {
-            const { tag } = collection
+          return collections.map((collection) => {
+            const id = collection._id.toHexString()
+            const rating = ratings.get(id)
+            const ratingAverage = rating?.ratingAverage ?? null
 
-            return isNil(tag) ? [] : [tag]
-          })
-          const [ratings, tags] = await Promise.all([
-            this.collectionRepository.readRatingAveragesByIds(
-              availableCollections.map((collection) => {
-                const { _id } = collection
-
-                return _id
-              }),
-            ),
-            tagIds.length === 0
-              ? []
-              : this.tagRepository.read.findMany(
-                  { _id: { $in: tagIds } },
-                  { _id: 1, group: 1 },
-                ),
-          ])
-          const tagGroups = new Map(
-            tags.map((tag) => {
-              const { _id, group } = tag
-
-              return [String(_id), group]
-            }),
-          )
-
-          return collections.map((collection) => ({
-            id: collection._id,
-            document: !isNil(collection.deletedAt)
-              ? null
-              : {
-                  id: String(collection._id),
-                  type: collection.type,
-                  title: {
-                    [ELanguage.RUSSIAN]: collection.title[ELanguage.RUSSIAN],
-                    [ELanguage.ENGLISH]: collection.title[ELanguage.ENGLISH],
+            return {
+              id: collection._id,
+              document: !isNil(collection.deletedAt)
+                ? null
+                : {
+                    id,
+                    type: collection.type,
+                    title: {
+                      [ELanguage.RUSSIAN]: collection.title[ELanguage.RUSSIAN],
+                      [ELanguage.ENGLISH]: collection.title[ELanguage.ENGLISH],
+                    },
+                    description: {
+                      [ELanguage.RUSSIAN]:
+                        collection.description[ELanguage.RUSSIAN],
+                      [ELanguage.ENGLISH]:
+                        collection.description[ELanguage.ENGLISH],
+                    },
+                    media: mapMediaSources(
+                      collection.media,
+                      this.storageService,
+                    ),
+                    authorId: collection.author?.toString() ?? null,
+                    isSiteCollection: checkIsSiteCollection(collection.author),
+                    ratingAverage,
+                    ratingsCount: rating?.ratingsCount ?? 0,
+                    hasRating: isNil(ratingAverage) ? 0 : 1,
+                    sortTitle: this.mapSortTitle(collection.title),
+                    updatedAt: collection.updatedAt.getTime(),
                   },
-                  description: {
-                    [ELanguage.RUSSIAN]:
-                      collection.description[ELanguage.RUSSIAN],
-                    [ELanguage.ENGLISH]:
-                      collection.description[ELanguage.ENGLISH],
-                  },
-                  media: mapMediaSources(collection.media, this.storageService),
-                  authorId: collection.author?.toString() ?? null,
-                  tagGroup: (
-                    tagGroups.get(String(collection.tag)) ??
-                    SEARCH_SETTINGS.ungroupedCollectionTag
-                  ).toLowerCase(),
-                  ratingAverage: ratings.get(String(collection._id)) ?? null,
-                  hasRating: isNil(ratings.get(String(collection._id))) ? 0 : 1,
-                  sortTitle: this.mapSortTitle(collection.title),
-                  updatedAt: collection.updatedAt.getTime(),
-                },
-          }))
+            }
+          })
         },
         readExisting: async (ids) => {
           const collections = await this.collectionRepository.read.findMany(
@@ -411,6 +401,8 @@ class SyncSearchJobHandler implements IJobHandler<null> {
         [ELanguage.RUSSIAN]: item.title[ELanguage.RUSSIAN],
         [ELanguage.ENGLISH]: item.title[ELanguage.ENGLISH],
       },
+      sortTitle: this.mapSortTitle(item.title),
+      updatedAt: item.updatedAt?.getTime() ?? null,
       aliases: item.aliases,
       description: {
         [ELanguage.RUSSIAN]: item.description[ELanguage.RUSSIAN],

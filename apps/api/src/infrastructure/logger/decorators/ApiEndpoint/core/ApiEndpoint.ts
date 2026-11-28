@@ -9,6 +9,7 @@ import {
 import type { IApiEndpointOptions } from "../types/IApiEndpointOptions"
 import { API_ENDPOINT_TAGS_EXTENSION } from "../static/API_ENDPOINT_TAGS_EXTENSION"
 import { SWAGGER_RESPONSE_HEADERS } from "../static/SWAGGER_RESPONSE_HEADERS"
+import { isString } from "@shared/functions/checks/isString"
 import { isNil } from "@shared/functions/checks/isNil"
 import { HTTP_STATUS_ERROR_CODES } from "../../AppExceptionFilter"
 import { SWAGGER_DICTIONARY } from "@shared/static/SWAGGER_DICTIONARY"
@@ -23,11 +24,9 @@ const ApiEndpoint = (options: IApiEndpointOptions) => {
     errors = [],
     auth,
   } = options
-  const tagNames = tags?.map((tag) =>
-    typeof tag === "string" ? tag : tag.name,
-  )
-  const tagDefinitions = tags?.filter((tag) => typeof tag !== "string")
-  const hasRateLimit = errors.some(({ status }) => status === 429)
+  const tagNames = tags?.map((tag) => (isString(tag) ? tag : tag.name))
+  const tagDefinitions = tags?.filter((tag) => !isString(tag))
+  const isRateLimited = errors.some(({ status }) => status === 429)
   const documentedErrors = errors.some(({ status }) => status === 500)
     ? errors
     : [
@@ -40,11 +39,11 @@ const ApiEndpoint = (options: IApiEndpointOptions) => {
       operationId,
       summary,
       description,
-      tags: tagNames && [...new Set(tagNames)],
+      tags: isNil(tagNames) ? undefined : [...new Set(tagNames)],
     }),
     ApiResponse({
       ...response,
-      headers: hasRateLimit
+      headers: isRateLimited
         ? { ...SWAGGER_RESPONSE_HEADERS.rateLimit, ...response.headers }
         : response.headers,
     }),
@@ -95,7 +94,7 @@ const ApiEndpoint = (options: IApiEndpointOptions) => {
     ),
   ]
 
-  if (tagDefinitions?.length) {
+  if (!isNil(tagDefinitions) && tagDefinitions.length > 0) {
     decorators.push(ApiExtension(API_ENDPOINT_TAGS_EXTENSION, tagDefinitions))
   }
 

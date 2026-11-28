@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common"
 import { InjectModel } from "@nestjs/mongoose"
-import type { Model, Types } from "mongoose"
+import type { ClientSession, Model, Types } from "mongoose"
 
 import { isUndefined } from "@shared/functions/checks/isUndefined"
 
@@ -42,6 +42,19 @@ class UserActivityRepository {
       .limit(limit + 1)
       .lean<TActivityPageEntry[]>()
       .exec()
+  }
+
+  async append(
+    user: Types.ObjectId,
+    events: TUserActivityEvent[],
+    session: ClientSession,
+  ) {
+    if (events.length > 0) {
+      await this.model.insertMany(
+        events.map((event) => ({ ...event, user })),
+        { session },
+      )
+    }
   }
 
   async appendOnce(events: TCreateUserActivity[]) {
