@@ -72,15 +72,29 @@ class RecommendationCandidatesService {
     context: IRecommendationCandidateContext,
     props: IReadRecommendationCandidatesProps<number>,
   ) {
+    return this.itemRepository.readNewItemIds({
+      ...this.prepareCandidateQuery(context, props),
+      releaseWindow: this.getReleaseWindow(),
+    })
+  }
+
+  readFallbackItemSources(
+    context: IRecommendationCandidateContext,
+    props: IReadRecommendationCandidatesProps<number>,
+  ) {
+    return this.itemRepository.readFallbackItemSources({
+      ...this.prepareCandidateQuery(context, props),
+      releaseWindow: this.getReleaseWindow(),
+    })
+  }
+
+  private getReleaseWindow() {
     const through = new Date()
     const from = new Date(
       through.getTime() - NEW_RELEASE_WINDOW_DAYS * 24 * 60 * 60 * 1000,
     )
 
-    return this.itemRepository.readNewItemIds({
-      ...this.prepareCandidateQuery(context, props),
-      releaseWindow: { from, through },
-    })
+    return { from, through }
   }
 
   private prepareCandidateQuery(

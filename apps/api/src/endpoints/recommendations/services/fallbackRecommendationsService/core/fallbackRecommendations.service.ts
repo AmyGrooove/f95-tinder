@@ -31,10 +31,8 @@ class FallbackRecommendationsService {
     const { maxItemsPerType, sourceOrder, personalSourceOrder } =
       FALLBACK_RECOMMENDATIONS_SETTINGS
     const query = { ...props, limit: maxItemsPerType }
-    const [popular, newReleases] = await Promise.all([
-      this.candidatesService.readPopularItemIds(context, query),
-      this.candidatesService.readNewItemIds(context, query),
-    ])
+    const { popular, newReleases } =
+      await this.candidatesService.readFallbackItemSources(context, query)
 
     const { rankOffset, plannedBonus } = RECOMMENDATION_RANKING_SETTINGS
     const rankCandidates = (

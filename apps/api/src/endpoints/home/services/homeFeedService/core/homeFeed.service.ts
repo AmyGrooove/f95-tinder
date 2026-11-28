@@ -50,10 +50,15 @@ class HomeFeedService {
     accessToken: unknown,
     body: HomeFeedBodyDto,
   ): Promise<HomeFeedResponseDto> {
-    const libraryContinueStatus = await this.readLibraryContinueStatus(
-      accessToken,
-      body,
-    )
+    const [libraryContinueStatus, dailyFeed] = await Promise.all([
+      this.readLibraryContinueStatus(accessToken, body),
+      this.readDailyFeed(),
+    ])
+
+    return { ...dailyFeed, libraryContinueStatus }
+  }
+
+  private async readDailyFeed() {
     const { date, blocks } = await this.getOrCreateDailySelection()
     const factIds = blocks
       .filter(({ type }) => type === FACT)
@@ -117,7 +122,6 @@ class HomeFeedService {
 
     return {
       dailyFeedDate: date,
-      libraryContinueStatus,
       blocks: responseBlocks,
     }
   }

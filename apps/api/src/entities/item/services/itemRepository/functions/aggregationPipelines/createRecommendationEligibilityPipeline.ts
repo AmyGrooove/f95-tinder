@@ -4,6 +4,7 @@ import { isFiniteNumber } from "@shared/functions/checks/isFiniteNumber"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
 
 import type { IRecommendationEligibilityProps } from "../../types/IRecommendationEligibilityProps"
+import type { IItemReleaseWindow } from "../../types/IReadPopularItemIdsProps"
 import { createItemTagFilterPipeline } from "./createItemTagFilterPipeline"
 import { resolveRecommendationLibraryStatuses } from "../resolveRecommendationLibraryStatuses"
 import { createRecommendationMetricsLookup } from "./createRecommendationMetricsLookup"
@@ -15,10 +16,15 @@ const createRecommendationEligibilityPipeline = (
   options: {
     ratingMode?: "required" | "optional"
     isUserRatingIncluded?: boolean
+    unratedReleaseWindow?: IItemReleaseWindow
   } = {},
 ) => {
   const { userId, country, library, tags = [], rating } = props
-  const { ratingMode, isUserRatingIncluded = false } = options
+  const {
+    ratingMode,
+    isUserRatingIncluded = false,
+    unratedReleaseWindow,
+  } = options
   const { min, max } = rating ?? {}
 
   if (
@@ -45,6 +51,20 @@ const createRecommendationEligibilityPipeline = (
         preserveNullAndEmptyArrays:
           ratingMode === "optional" && !isRatingFiltered,
       },
+    })
+  }
+
+  if (!isUndefined(unratedReleaseWindow)) {
+    pipeline.match({
+      $or: [
+        { metrics: { $exists: true } },
+        {
+          releaseDate: {
+            $gte: unratedReleaseWindow.from,
+            $lte: unratedReleaseWindow.through,
+          },
+        },
+      ],
     })
   }
 

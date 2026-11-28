@@ -13,7 +13,10 @@ import { isUndefined } from "@shared/functions/checks/isUndefined"
 import { Item } from "../../../schemas/item.schema"
 import type { TCreateItem } from "../../../schemas/item.schema"
 import { createPosterCardsPipeline } from "../functions/aggregationPipelines/createPosterCardsPipeline"
-import { createRecommendationItemIdsPipeline } from "../functions/aggregationPipelines/createRecommendationItemIdsPipeline"
+import {
+  createRecommendationFallbackItemIdsPipeline,
+  createRecommendationItemIdsPipeline,
+} from "../functions/aggregationPipelines/createRecommendationItemIdsPipeline"
 import { createEligibleRecommendationItemsPipeline } from "../functions/aggregationPipelines/createEligibleRecommendationItemsPipeline"
 import { createSearchIndexBatchPipeline } from "../functions/aggregationPipelines/createSearchIndexBatchPipeline"
 import { createRecommendationEligibilityPipeline } from "../functions/aggregationPipelines/createRecommendationEligibilityPipeline"
@@ -85,6 +88,26 @@ class ItemRepository {
 
   readNewItemIds(props: IReadNewItemIdsProps) {
     return this.readRecommendationItemIds(props, props.releaseWindow)
+  }
+
+  async readFallbackItemSources(props: IReadNewItemIdsProps) {
+    const eligibility = createRecommendationEligibilityPipeline(props, {
+      ratingMode: "optional",
+      unratedReleaseWindow: props.releaseWindow,
+    })
+    if (isNil(eligibility)) {
+      return { popular: [], newReleases: [] }
+    }
+
+    const [sources] = await this.aggregation.aggregate<{
+      popular: Pick<Item, "_id">[]
+      newReleases: Pick<Item, "_id">[]
+    }>(createRecommendationFallbackItemIdsPipeline(props, eligibility))
+
+    return {
+      popular: sources.popular.map(({ _id }) => _id),
+      newReleases: sources.newReleases.map(({ _id }) => _id),
+    }
   }
 
   async readEligibleRecommendationItems(

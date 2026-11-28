@@ -2,7 +2,7 @@ import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common"
 
 import { CollectionPosterEventsService } from "@endpoints/collection/services/collectionPosterEventsService"
 import { EMediaSource } from "@entities/shared/schemas/EMediaSource"
-import { StorageService } from "@infrastructure/storage/services/storageService"
+import { StorageCleanupService } from "@infrastructure/storage/services/storageCleanupService"
 
 @Injectable()
 class CollectionPosterCleanupService implements OnModuleInit, OnModuleDestroy {
@@ -10,13 +10,14 @@ class CollectionPosterCleanupService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly posterEvents: CollectionPosterEventsService,
-    private readonly storageService: StorageService,
+    private readonly storageCleanup: StorageCleanupService,
   ) {}
 
   onModuleInit() {
     this.unsubscribe = this.posterEvents.subscribe(
       async ({ collectionId, previousPosters, currentKey }) => {
         const prefix = `collections/${collectionId}/poster/`
+        const keys = new Set<string>()
 
         for (const poster of previousPosters) {
           const filename = poster.src.slice(poster.src.lastIndexOf("/") + 1)
@@ -31,9 +32,11 @@ class CollectionPosterCleanupService implements OnModuleInit, OnModuleDestroy {
             key !== currentKey &&
             /^[a-f0-9-]{36}\.webp$/.test(filename)
           ) {
-            await this.storageService.delete(key).catch(() => undefined)
+            keys.add(key)
           }
         }
+
+        await this.storageCleanup.enqueue([...keys])
       },
     )
   }

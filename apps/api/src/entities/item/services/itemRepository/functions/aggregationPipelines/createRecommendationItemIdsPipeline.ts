@@ -3,7 +3,10 @@ import { AggregationBuilder } from "@infrastructure/database/services/aggregatio
 import { isUndefined } from "@shared/functions/checks/isUndefined"
 
 import { createRecommendationScoreProjection } from "./createRecommendationScoreProjection"
-import type { IReadPopularItemIdsProps } from "../../types/IReadPopularItemIdsProps"
+import type {
+  IReadNewItemIdsProps,
+  IReadPopularItemIdsProps,
+} from "../../types/IReadPopularItemIdsProps"
 import type { IRecommendationItemIdsPipelineOptions } from "../../types/IRecommendationItemIdsPipelineOptions"
 
 const createRecommendationItemIdsPipeline = (
@@ -41,4 +44,48 @@ const createRecommendationItemIdsPipeline = (
     .build()
 }
 
-export { createRecommendationItemIdsPipeline }
+const createRecommendationFallbackItemIdsPipeline = (
+  props: IReadNewItemIdsProps,
+  eligibility: IRecommendationItemIdsPipelineOptions["eligibility"],
+) => {
+  const { type, limit, siteRatingAverage, releaseWindow } = props
+  const { priorWeight, defaultSiteRatingAverage } = ITEM_RATING_SCORE_SETTINGS
+  const baseline = siteRatingAverage ?? defaultSiteRatingAverage
+
+  return new AggregationBuilder()
+    .match({ type, deletedAt: null })
+    .use(...eligibility)
+    .project({
+      ...createRecommendationScoreProjection(priorWeight, baseline),
+      metrics: 1,
+    })
+    .use({
+      $facet: {
+        popular: [
+          { $match: { metrics: { $exists: true } } },
+          { $sort: { ratingScore: -1, ratingsCount: -1, _id: 1 } },
+          { $limit: limit },
+          { $project: { _id: 1 } },
+        ],
+        newReleases: [
+          {
+            $match: {
+              releaseDate: {
+                $gte: releaseWindow.from,
+                $lte: releaseWindow.through,
+              },
+            },
+          },
+          { $sort: { releaseDate: -1, ratingScore: -1, _id: 1 } },
+          { $limit: limit },
+          { $project: { _id: 1 } },
+        ],
+      },
+    })
+    .build()
+}
+
+export {
+  createRecommendationFallbackItemIdsPipeline,
+  createRecommendationItemIdsPipeline,
+}

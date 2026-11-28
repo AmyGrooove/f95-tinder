@@ -25,6 +25,8 @@ import { CollectionRatingsInitializationService } from "@endpoints/collection/se
 import { CollectionUserService } from "@endpoints/collection/services/collectionUserService"
 import { CollectionContentService } from "@endpoints/collection/services/collectionContentService"
 import { CollectionAuthService } from "@endpoints/collection/services/collectionAuthService"
+import { CollectionActivityEventsService } from "@endpoints/collection/services/collectionActivityEventsService"
+import { CollectionActivityService } from "@endpoints/collection/services/collectionActivityService"
 import { TagCollectionsInitializationService } from "@endpoints/collection/services/tagCollectionsInitializationService"
 import { TagCollectionsSynchronizationService } from "@endpoints/collection/services/tagCollectionsSynchronizationService"
 import { SynchronizeTagCollectionsJobHandler } from "@endpoints/collection/services/synchronizeTagCollectionsJobHandler"
@@ -53,6 +55,8 @@ import { SynchronizeTagCollectionsJobHandler } from "@endpoints/collection/servi
   ],
   providers: [
     CollectionAuthService,
+    CollectionActivityEventsService,
+    CollectionActivityService,
     CollectionService,
     CollectionPosterEventsService,
     CollectionPosterCleanupService,

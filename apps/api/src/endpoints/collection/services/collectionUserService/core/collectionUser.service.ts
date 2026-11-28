@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
 } from "@nestjs/common"
@@ -8,7 +9,7 @@ import type { Types } from "mongoose"
 
 import { EUserActivityType } from "@entities/userActivity/schemas/EUserActivityType"
 import type { TUserActivityEvent } from "@entities/userActivity/schemas/userActivity.schema"
-import { UserActivityRepository } from "@entities/userActivity/services/userActivityRepository"
+import { CollectionActivityEventsService } from "@endpoints/collection/services/collectionActivityEventsService"
 import { CollectionRepository } from "@entities/collection/services/collectionRepository"
 import { SiteCollectionRatingsStatsRepository } from "@entities/siteStats/services/siteCollectionRatingsStatsRepository"
 import { UserCollectionRepository } from "@entities/userCollection/services/userCollectionRepository"
@@ -27,7 +28,11 @@ class CollectionUserService {
     private readonly collectionRepository: CollectionRepository,
     private readonly userCollectionRepository: UserCollectionRepository,
     private readonly transactionService: MongoTransactionService,
-    private readonly activityRepository: UserActivityRepository,
+    @Inject(CollectionActivityEventsService)
+    private readonly activityEvents: Pick<
+      CollectionActivityEventsService,
+      "append"
+    >,
     private readonly siteCollectionRatingsStatsRepository: SiteCollectionRatingsStatsRepository,
   ) {}
 
@@ -122,7 +127,7 @@ class CollectionUserService {
               })
             }
 
-            await this.activityRepository.append(userId, events, session)
+            await this.activityEvents.append(userId, events, session)
           },
           { readConcern: { level: "snapshot" } },
         )

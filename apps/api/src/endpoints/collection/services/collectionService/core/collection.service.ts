@@ -2,6 +2,7 @@ import { ELanguage } from "@entities/shared/schemas/ELanguage"
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
@@ -17,7 +18,7 @@ import { EMediaSource } from "@entities/shared/schemas/EMediaSource"
 import { UserRepository } from "@entities/user/services/userRepository"
 import { UserCollectionRepository } from "@entities/userCollection/services/userCollectionRepository"
 import { EUserActivityType } from "@entities/userActivity/schemas/EUserActivityType"
-import { UserActivityRepository } from "@entities/userActivity/services/userActivityRepository"
+import { CollectionActivityEventsService } from "@endpoints/collection/services/collectionActivityEventsService"
 import { ItemRepository } from "@entities/item/services/itemRepository"
 import { ItemCollectionRepository } from "@entities/itemCollection/services/itemCollectionRepository"
 import { CollectionRepository } from "@entities/collection/services/collectionRepository"
@@ -57,7 +58,11 @@ class CollectionService {
     private readonly storageService: StorageService,
     private readonly userCollectionRepository: UserCollectionRepository,
     private readonly posterEvents: CollectionPosterEventsService,
-    private readonly activityRepository: UserActivityRepository,
+    @Inject(CollectionActivityEventsService)
+    private readonly activityEvents: Pick<
+      CollectionActivityEventsService,
+      "append"
+    >,
     private readonly siteCollectionRatingsStatsRepository: SiteCollectionRatingsStatsRepository,
   ) {}
 
@@ -130,7 +135,7 @@ class CollectionService {
           )
         }
 
-        await this.activityRepository.append(
+        await this.activityEvents.append(
           userId,
           [
             {
@@ -313,7 +318,7 @@ class CollectionService {
         )
       }
 
-      await this.activityRepository.append(
+      await this.activityEvents.append(
         userId,
         [
           {
@@ -389,7 +394,7 @@ class CollectionService {
         throw new ConflictException(DICTIONARY.collection.versionConflict)
       }
 
-      await this.activityRepository.append(
+      await this.activityEvents.append(
         userId,
         [
           {

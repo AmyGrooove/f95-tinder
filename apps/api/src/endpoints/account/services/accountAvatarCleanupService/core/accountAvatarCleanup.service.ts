@@ -2,7 +2,7 @@ import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common"
 
 import { AccountAvatarEventsService } from "@endpoints/account/services/accountAvatarEventsService"
 import { EMediaSource } from "@entities/shared/schemas/EMediaSource"
-import { StorageService } from "@infrastructure/storage/services/storageService"
+import { StorageCleanupService } from "@infrastructure/storage/services/storageCleanupService"
 
 @Injectable()
 class AccountAvatarCleanupService implements OnModuleInit, OnModuleDestroy {
@@ -10,7 +10,7 @@ class AccountAvatarCleanupService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly avatarEvents: AccountAvatarEventsService,
-    private readonly storageService: StorageService,
+    private readonly storageCleanup: StorageCleanupService,
   ) {}
 
   onModuleInit() {
@@ -21,7 +21,7 @@ class AccountAvatarCleanupService implements OnModuleInit, OnModuleDestroy {
           (current?.source !== EMediaSource.STORAGE_KEY ||
             previous.src !== current.src)
         ) {
-          await this.storageService.delete(previous.src).catch(() => undefined)
+          await this.storageCleanup.enqueue([previous.src])
         }
       },
     )
