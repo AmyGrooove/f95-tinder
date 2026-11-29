@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 
+import { DICTIONARY } from '@entities/shared/static/DICTIONARY'
 import { fetchData } from '@shared/functions/api/fetchData'
 import { isMongoObjectId } from '@shared/functions/checks/isMongoObjectId'
 import { isNil } from '@shared/functions/checks/isNil'
@@ -16,7 +17,7 @@ const postCollection = async (body: ICreateCollectionBody) => {
   })
 
   if (isNil(response) || !isMongoObjectId(response.collectionId)) {
-    throw new Error('Invalid collection creation response')
+    throw new Error(DICTIONARY.apiErrors.invalidCollectionCreationResponse)
   }
 
   return response

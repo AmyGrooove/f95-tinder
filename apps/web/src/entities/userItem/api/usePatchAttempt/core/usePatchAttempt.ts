@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
+import { DICTIONARY } from '@entities/shared/static/DICTIONARY'
 import { invalidateUserItemQueries } from '@entities/userItem/functions/invalidateUserItemQueries'
 import { fetchData } from '@shared/functions/api/fetchData'
 import { isMongoObjectId } from '@shared/functions/checks/isMongoObjectId'
@@ -10,11 +11,11 @@ const patchAttempt = async (props: IPatchAttemptProps) => {
   const { itemId, attemptId, body } = props
 
   if (!isMongoObjectId(itemId)) {
-    throw new Error('Invalid item ID')
+    throw new Error(DICTIONARY.apiErrors.invalidItemId)
   }
 
   if (!isMongoObjectId(attemptId)) {
-    throw new Error('Invalid attempt ID')
+    throw new Error(DICTIONARY.apiErrors.invalidAttemptId)
   }
 
   return fetchData<void>({

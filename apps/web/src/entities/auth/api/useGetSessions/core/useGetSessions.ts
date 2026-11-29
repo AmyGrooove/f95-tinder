@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
+import { DICTIONARY } from '@entities/shared/static/DICTIONARY'
 import { QUERY_KEYS } from '@entities/shared/static/QUERY_KEYS'
 import { fetchData } from '@shared/functions/api/fetchData'
 import { isArray } from '@shared/functions/checks/isArray'
@@ -14,7 +15,7 @@ const getSessions = async (signal?: AbortSignal) => {
   })
 
   if (!isArray(sessions)) {
-    throw new Error('Invalid sessions response')
+    throw new Error(DICTIONARY.apiErrors.invalidSessionsResponse)
   }
 
   return sessions

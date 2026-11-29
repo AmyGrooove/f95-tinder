@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
+import { DICTIONARY } from '@entities/shared/static/DICTIONARY'
 import { resetSessionQueries } from '@entities/auth/functions/resetSessionQueries'
 import { fetchData } from '@shared/functions/api/fetchData'
 import { isNil } from '@shared/functions/checks/isNil'
@@ -14,7 +15,7 @@ const postRegister = async () => {
   })
 
   if (isNil(registration)) {
-    throw new Error('Registration response is empty')
+    throw new Error(DICTIONARY.apiErrors.emptyRegistrationResponse)
   }
 
   return registration

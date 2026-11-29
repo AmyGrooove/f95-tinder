@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
+import { DICTIONARY } from '@entities/shared/static/DICTIONARY'
 import { QUERY_KEYS } from '@entities/shared/static/QUERY_KEYS'
 import { fetchData } from '@shared/functions/api/fetchData'
 import { isMongoObjectId } from '@shared/functions/checks/isMongoObjectId'
@@ -11,7 +12,7 @@ import type { ICollectionResponse } from '../types/ICollectionResponse'
 
 const getCollection = async (collectionId: string, signal?: AbortSignal) => {
   if (!isMongoObjectId(collectionId)) {
-    throw new Error('Invalid collection ID')
+    throw new Error(DICTIONARY.apiErrors.invalidCollectionId)
   }
 
   const collection = await fetchData<ICollectionResponse>({
@@ -23,13 +24,13 @@ const getCollection = async (collectionId: string, signal?: AbortSignal) => {
       const versionHeader = headers.get(COLLECTION_VERSION_HEADER)
 
       if (isNil(versionHeader) || !/^\d+$/.test(versionHeader)) {
-        throw new Error('Invalid collection version')
+        throw new Error(DICTIONARY.apiErrors.invalidCollectionVersion)
       }
 
       const version = Number(versionHeader)
 
       if (!Number.isSafeInteger(version)) {
-        throw new Error('Invalid collection version')
+        throw new Error(DICTIONARY.apiErrors.invalidCollectionVersion)
       }
 
       const body = (await response.json()) as Omit<
@@ -38,7 +39,7 @@ const getCollection = async (collectionId: string, signal?: AbortSignal) => {
       >
 
       if (!isObject(body)) {
-        throw new Error('Invalid collection response')
+        throw new Error(DICTIONARY.apiErrors.invalidCollectionResponse)
       }
 
       return { ...body, version }
@@ -46,7 +47,7 @@ const getCollection = async (collectionId: string, signal?: AbortSignal) => {
   })
 
   if (isNil(collection)) {
-    throw new Error('Collection response is empty')
+    throw new Error(DICTIONARY.apiErrors.emptyCollectionResponse)
   }
 
   return collection

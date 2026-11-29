@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
+import { DICTIONARY } from '@entities/shared/static/DICTIONARY'
 import { QUERY_KEYS } from '@entities/shared/static/QUERY_KEYS'
 import { fetchData } from '@shared/functions/api/fetchData'
 import { isMongoObjectId } from '@shared/functions/checks/isMongoObjectId'
 
 const deleteCollectionReaction = async (collectionId: string) => {
   if (!isMongoObjectId(collectionId)) {
-    throw new Error('Invalid collection ID')
+    throw new Error(DICTIONARY.apiErrors.invalidCollectionId)
   }
 
   return fetchData<void>({

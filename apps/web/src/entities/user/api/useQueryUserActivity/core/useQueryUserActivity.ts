@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
+import { DICTIONARY } from '@entities/shared/static/DICTIONARY'
 import { QUERY_KEYS } from '@entities/shared/static/QUERY_KEYS'
 import { fetchData } from '@shared/functions/api/fetchData'
 import { isMongoObjectId } from '@shared/functions/checks/isMongoObjectId'
@@ -15,7 +16,7 @@ const queryUserActivity = async (
   const { userId, body = {} } = props
 
   if (!isMongoObjectId(userId)) {
-    throw new Error('Invalid user ID')
+    throw new Error(DICTIONARY.apiErrors.invalidUserId)
   }
 
   const page = await fetchData<IUserActivityResponse>({
@@ -26,7 +27,7 @@ const queryUserActivity = async (
   })
 
   if (isNil(page)) {
-    throw new Error('User activity response is empty')
+    throw new Error(DICTIONARY.apiErrors.emptyUserActivityResponse)
   }
 
   return page

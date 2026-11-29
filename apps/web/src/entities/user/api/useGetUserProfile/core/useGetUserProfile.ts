@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
+import { DICTIONARY } from '@entities/shared/static/DICTIONARY'
 import { QUERY_KEYS } from '@entities/shared/static/QUERY_KEYS'
 import { fetchData } from '@shared/functions/api/fetchData'
 import { isNil } from '@shared/functions/checks/isNil'
@@ -13,7 +14,7 @@ const getUserProfile = async (userId: string, signal?: AbortSignal) => {
   })
 
   if (isNil(profile)) {
-    throw new Error('User profile response is empty')
+    throw new Error(DICTIONARY.apiErrors.emptyUserProfileResponse)
   }
 
   return profile

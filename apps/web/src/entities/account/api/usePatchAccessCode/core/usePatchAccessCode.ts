@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
+import { DICTIONARY } from '@entities/shared/static/DICTIONARY'
 import { QUERY_KEYS } from '@entities/shared/static/QUERY_KEYS'
 import { fetchData } from '@shared/functions/api/fetchData'
 import { isNil } from '@shared/functions/checks/isNil'
@@ -17,7 +18,7 @@ const patchAccessCode = async (body: IAccessCodeBody) => {
   })
 
   if (isNil(response) || !isString(response.accessCode)) {
-    throw new Error('Invalid access code response')
+    throw new Error(DICTIONARY.apiErrors.invalidAccessCodeResponse)
   }
 
   return response
