@@ -7,7 +7,7 @@
 
 ## Локальная разработка
 
-Для локальной разработки нужны Node.js 24 или новее, pnpm 12.5.1 и Docker Desktop в режиме Linux-контейнеров. При первом запуске скопируйте `apps/api/.env.example` в `apps/api/.env`, а `apps/web/.env.example` в `apps/web/.env.local`. Установите зависимости из корня репозитория.
+Для локальной разработки нужны Node.js 24 или новее, pnpm 12.5.1 и Docker Desktop в режиме Linux-контейнеров. При первом запуске скопируйте `apps/api/.env.example` в `apps/api/.env`, а `apps/web/.env.example` в `apps/web/.env`. Установите зависимости из корня репозитория.
 
 ```powershell
 pnpm --dir apps/api install

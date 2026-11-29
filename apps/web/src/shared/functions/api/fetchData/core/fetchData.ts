@@ -8,7 +8,7 @@ import { readApiErrorResponse } from '../functions/readApiErrorResponse'
 import type { IFetchDataProps } from '../types/IFetchDataProps'
 
 const fetchData = async <TResponse>(props: IFetchDataProps) => {
-  const { body, method = 'GET', path, query, signal } = props
+  const { body, credentials, method = 'GET', path, query, signal } = props
 
   const searchParameters = new URLSearchParams()
 
@@ -42,6 +42,7 @@ const fetchData = async <TResponse>(props: IFetchDataProps) => {
     }`,
     {
       body: isNil(body) ? undefined : JSON.stringify(body),
+      credentials,
       headers,
       method,
       signal,

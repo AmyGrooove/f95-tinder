@@ -2,14 +2,14 @@
 
 ## HTTP entrypoint
 
-Reuse [fetchData](../src/shared/functions/api/fetchData/index.ts) for the existing JSON transport contract; its [implementation](../src/shared/functions/api/fetchData/core/fetchData.ts) accepts [IFetchDataProps](../src/shared/functions/api/fetchData/types/IFetchDataProps.ts): `path`, optional `body`, `method`, `query` and `signal`.
+Reuse [fetchData](../src/shared/functions/api/fetchData/index.ts) for JSON requests. Its [implementation](../src/shared/functions/api/fetchData/core/fetchData.ts) accepts `path` and optional `body`, `credentials`, `method`, `query` and `signal`. [IFetchDataProps](../src/shared/functions/api/fetchData/types/IFetchDataProps.ts)
 
 - Defaults to GET. Supported method literals are DELETE, GET, PATCH and POST; custom `QUERY` is not currently part of this interface.
 - Joins the configured API base URL and `path`, removing trailing slashes from the base URL and adding a leading slash to the path when needed. Pass the actual route as `path`, such as `/facts/random` for an unversioned random fact request or `/v1/...` for a versioned route. A missing or empty base URL throws an ordinary Error before fetching.
 - Omits null/undefined query values, joins array values with commas and serializes other values through `URLSearchParams`.
 - JSON-serializes non-null bodies and sets Content-Type only for those bodies. Passes the AbortSignal through to fetch.
 - Returns `undefined` for status 204; otherwise returns parsed JSON as the requested generic response type. The generic is not runtime response validation.
-- The request options do not explicitly set credentials, authorization headers, caching or cookie forwarding. Inspect the required authentication and server/client boundary before connecting a consumer.
+- Omitting `credentials` uses the fetch default (`same-origin`). Browser requests that use cookies with a different API origin need `credentials: 'include'` and compatible CORS and cookie settings.
 
 [ENV](../src/shared/static/ENV.ts) reads `API_URL` for server requests and `NEXT_PUBLIC_API_URL` for browser requests. Set `NEXT_PUBLIC_API_URL` before building the web app so Next.js can inline the browser-reachable URL. When the API uses a different origin, configure API `CORS_ORIGINS` with the web app's origin for cross-origin requests and the CSRF check on writes.
 
