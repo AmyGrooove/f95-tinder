@@ -32,9 +32,14 @@ const usePatchRecommendationPreferences = () => {
   return useMutation({
     mutationFn: patchRecommendationPreferences,
     onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.recommendation.preferences,
-      }),
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.recommendation.preferences,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.recommendation.itemsPrefix,
+        }),
+      ]),
   })
 }
 

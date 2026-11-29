@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
-import { QUERY_KEYS } from '@entities/shared/static/QUERY_KEYS'
+import { invalidateUserItemQueries } from '@entities/userItem/functions/invalidateUserItemQueries'
 import { fetchData } from '@shared/functions/api/fetchData'
 import { isMongoObjectId } from '@shared/functions/checks/isMongoObjectId'
 
@@ -33,9 +33,7 @@ const usePatchAttempt = () => {
     onSuccess: (_response, variables) => {
       const { itemId } = variables
 
-      return queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.item.detail(itemId),
-      })
+      return invalidateUserItemQueries(queryClient, itemId)
     },
   })
 }

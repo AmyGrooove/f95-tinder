@@ -22,9 +22,14 @@ const useDeleteCollectionReaction = () => {
   return useMutation({
     mutationFn: deleteCollectionReaction,
     onSuccess: (_response, collectionId) =>
-      queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.collection.detail(collectionId),
-      }),
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.collection.detail(collectionId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.user.activityPrefix,
+        }),
+      ]),
   })
 }
 

@@ -1,5 +1,6 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 
+import { resetSessionQueries } from '@entities/auth/functions/resetSessionQueries'
 import { fetchData } from '@shared/functions/api/fetchData'
 
 const postLogout = () => {
@@ -11,7 +12,12 @@ const postLogout = () => {
 }
 
 const usePostLogout = () => {
-  return useMutation({ mutationFn: postLogout })
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: postLogout,
+    onSuccess: () => resetSessionQueries(queryClient),
+  })
 }
 
 export { postLogout, usePostLogout }

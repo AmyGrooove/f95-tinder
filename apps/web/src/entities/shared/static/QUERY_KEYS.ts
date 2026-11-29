@@ -14,6 +14,7 @@ const QUERY_KEYS = {
     sessions: ['auth', 'sessions'],
   },
   collection: {
+    all: ['collection'],
     detail: (collectionId: string) =>
       ['collection', 'detail', collectionId.toLowerCase()] as const,
     items: (collectionId: string, ...page: [body?: ICollectionItemsBody]) =>
@@ -23,32 +24,41 @@ const QUERY_KEYS = {
     random: ['fact', 'random'],
   },
   homeFeed: {
+    all: ['homeFeed'],
     feed: (body: IHomeFeedBody) => ['homeFeed', 'feed', body] as const,
   },
   item: {
+    all: ['item'],
     detail: (itemId: string) =>
       ['item', 'detail', itemId.toLowerCase()] as const,
   },
   job: {
+    all: ['job'],
     status: (jobId: string) => ['job', 'status', jobId] as const,
   },
   recommendation: {
+    all: ['recommendation'],
     items: (body: IRecommendationsBody) =>
       ['recommendation', 'items', body] as const,
+    itemsPrefix: ['recommendation', 'items'],
     preferences: ['recommendation', 'preferences'],
   },
   search: {
+    all: ['search'],
     results: (body: ISearchBody) => ['search', 'results', body] as const,
   },
   tag: {
     search: (body: ITagsBody) => ['tag', 'search', body] as const,
   },
   user: {
+    activityPrefix: ['user', 'activity'],
+    profilePrefix: ['user', 'profile'],
     activity: (userId: string, body: IUserActivityBody) =>
       ['user', 'activity', userId.toLowerCase(), body] as const,
     profile: (userId: string) => ['user', 'profile', userId] as const,
   },
   userItem: {
+    libraryPrefix: ['userItem', 'library'],
     library: (userId: string, body: IUserLibraryItemsBody) =>
       ['userItem', 'library', userId.toLowerCase(), body] as const,
   },

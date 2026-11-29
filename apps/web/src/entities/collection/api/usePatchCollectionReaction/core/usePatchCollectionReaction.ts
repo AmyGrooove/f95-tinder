@@ -31,9 +31,14 @@ const usePatchCollectionReaction = () => {
     onSuccess: (_response, variables) => {
       const { collectionId } = variables
 
-      return queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.collection.detail(collectionId),
-      })
+      return Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.collection.detail(collectionId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.user.activityPrefix,
+        }),
+      ])
     },
   })
 }

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
-import { QUERY_KEYS } from '@entities/shared/static/QUERY_KEYS'
+import { resetSessionQueries } from '@entities/auth/functions/resetSessionQueries'
 import { fetchData } from '@shared/functions/api/fetchData'
 
 import { SESSION_ID_PATTERN } from '../static/SESSION_ID_PATTERN'
@@ -22,12 +22,7 @@ const useDeleteSession = () => {
 
   return useMutation({
     mutationFn: deleteSession,
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.resetQueries({ queryKey: QUERY_KEYS.auth.sessions }),
-        queryClient.resetQueries({ queryKey: QUERY_KEYS.account.whoami }),
-      ])
-    },
+    onSuccess: () => resetSessionQueries(queryClient),
   })
 }
 

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
-import { QUERY_KEYS } from '@entities/shared/static/QUERY_KEYS'
+import { invalidateUserItemQueries } from '@entities/userItem/functions/invalidateUserItemQueries'
 import { fetchData } from '@shared/functions/api/fetchData'
 import { isMongoObjectId } from '@shared/functions/checks/isMongoObjectId'
 
@@ -22,9 +22,7 @@ const useDeleteUserItem = () => {
   return useMutation({
     mutationFn: deleteUserItem,
     onSuccess: (_response, itemId) =>
-      queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.item.detail(itemId),
-      }),
+      invalidateUserItemQueries(queryClient, itemId),
   })
 }
 
