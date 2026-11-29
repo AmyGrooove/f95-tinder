@@ -24,7 +24,10 @@ const useGetSessions = () => {
   return useQuery({
     gcTime: 0,
     queryKey: QUERY_KEYS.auth.sessions,
-    queryFn: ({ signal }) => getSessions(signal),
+    queryFn: (context) => {
+      const { signal } = context
+      return getSessions(signal)
+    },
     staleTime: 0,
   })
 }

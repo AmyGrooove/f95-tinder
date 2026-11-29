@@ -22,7 +22,10 @@ const getRandomFact = async (signal?: AbortSignal) => {
 const useGetRandomFact = () => {
   return useQuery({
     queryKey: QUERY_KEYS.fact.random,
-    queryFn: ({ signal }) => getRandomFact(signal),
+    queryFn: (context) => {
+      const { signal } = context
+      return getRandomFact(signal)
+    },
     staleTime: 0,
   })
 }

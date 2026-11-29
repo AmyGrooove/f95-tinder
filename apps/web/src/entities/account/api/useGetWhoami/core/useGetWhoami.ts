@@ -24,7 +24,10 @@ const useGetWhoami = () => {
   return useQuery({
     gcTime: 0,
     queryKey: QUERY_KEYS.account.whoami,
-    queryFn: ({ signal }) => getWhoami(signal),
+    queryFn: (context) => {
+      const { signal } = context
+      return getWhoami(signal)
+    },
     staleTime: 0,
   })
 }

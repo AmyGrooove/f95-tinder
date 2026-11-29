@@ -24,7 +24,10 @@ const useGetJobStatus = (jobId: string) => {
   return useQuery({
     gcTime: 0,
     queryKey: QUERY_KEYS.job.status(jobId),
-    queryFn: ({ signal }) => getJobStatus(jobId, signal),
+    queryFn: (context) => {
+      const { signal } = context
+      return getJobStatus(jobId, signal)
+    },
     staleTime: 0,
   })
 }

@@ -24,7 +24,10 @@ const useGetRecommendationPreferences = () => {
   return useQuery({
     gcTime: 0,
     queryKey: QUERY_KEYS.recommendation.preferences,
-    queryFn: ({ signal }) => getRecommendationPreferences(signal),
+    queryFn: (context) => {
+      const { signal } = context
+      return getRecommendationPreferences(signal)
+    },
     staleTime: 0,
   })
 }

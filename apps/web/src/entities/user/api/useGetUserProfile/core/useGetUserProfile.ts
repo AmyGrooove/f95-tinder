@@ -22,7 +22,10 @@ const getUserProfile = async (userId: string, signal?: AbortSignal) => {
 const useGetUserProfile = (userId: string) => {
   return useQuery({
     queryKey: QUERY_KEYS.user.profile(userId),
-    queryFn: ({ signal }) => getUserProfile(userId, signal),
+    queryFn: (context) => {
+      const { signal } = context
+      return getUserProfile(userId, signal)
+    },
   })
 }
 

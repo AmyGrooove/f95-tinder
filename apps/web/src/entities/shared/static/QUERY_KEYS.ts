@@ -8,6 +8,10 @@ const QUERY_KEYS = {
   fact: {
     random: ['fact', 'random'],
   },
+  item: {
+    detail: (itemId: string) =>
+      ['item', 'detail', itemId.toLowerCase()] as const,
+  },
   job: {
     status: (jobId: string) => ['job', 'status', jobId] as const,
   },
