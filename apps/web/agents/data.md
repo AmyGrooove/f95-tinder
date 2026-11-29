@@ -4,7 +4,7 @@
 
 Reuse [fetchData](../src/shared/functions/api/fetchData/index.ts) for API requests. Its [implementation](../src/shared/functions/api/fetchData/core/fetchData.ts) accepts `path` and optional `body`, `credentials`, `method`, `query`, `readResponse` and `signal`. [IFetchDataProps](../src/shared/functions/api/fetchData/types/IFetchDataProps.ts)
 
-- Defaults to GET. Supported method literals are DELETE, GET, PATCH, POST and PUT. Custom `QUERY` is outside the current interface.
+- Defaults to GET. Supported method literals are DELETE, GET, PATCH, POST, PUT and QUERY. For a NestJS `QUERY` endpoint, put filters and pagination in the JSON `body`.
 - Joins the configured API base URL and `path`, removing trailing slashes from the base URL and adding a leading slash to the path when needed. Pass the actual route as `path`, such as `/facts/random` for an unversioned random fact request or `/v1/...` for a versioned route. A missing or empty base URL throws an ordinary Error before fetching.
 - Omits null/undefined query values, joins array values with commas and serializes other values through `URLSearchParams`.
 - Passes `FormData` through so fetch sets the multipart Content-Type and boundary. Other non-null bodies are JSON-serialized with `Content-Type: application/json`. Passes the AbortSignal through to fetch.

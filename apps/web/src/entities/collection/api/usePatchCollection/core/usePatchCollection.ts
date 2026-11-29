@@ -26,12 +26,17 @@ const usePatchCollection = () => {
 
   return useMutation({
     mutationFn: patchCollection,
-    onSuccess: (_response, variables) => {
+    onSuccess: async (_response, variables) => {
       const { collectionId } = variables
 
-      return queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.collection.detail(collectionId),
-      })
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.collection.detail(collectionId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.collection.items(collectionId),
+        }),
+      ])
     },
   })
 }

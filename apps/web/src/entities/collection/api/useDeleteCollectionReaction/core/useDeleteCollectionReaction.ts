@@ -1,0 +1,31 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+
+import { QUERY_KEYS } from '@entities/shared/static/QUERY_KEYS'
+import { fetchData } from '@shared/functions/api/fetchData'
+import { isMongoObjectId } from '@shared/functions/checks/isMongoObjectId'
+
+const deleteCollectionReaction = async (collectionId: string) => {
+  if (!isMongoObjectId(collectionId)) {
+    throw new Error('Invalid collection ID')
+  }
+
+  return fetchData<void>({
+    credentials: 'include',
+    method: 'DELETE',
+    path: `/collections/${collectionId}/user`,
+  })
+}
+
+const useDeleteCollectionReaction = () => {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: deleteCollectionReaction,
+    onSuccess: (_response, collectionId) =>
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.collection.detail(collectionId),
+      }),
+  })
+}
+
+export { deleteCollectionReaction, useDeleteCollectionReaction }

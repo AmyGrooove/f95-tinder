@@ -30,12 +30,17 @@ const usePutCollectionPoster = () => {
   return useMutation({
     mutationFn: putCollectionPoster,
     gcTime: 0,
-    onSuccess: (_response, variables) => {
+    onSuccess: async (_response, variables) => {
       const { collectionId } = variables
 
-      return queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.collection.detail(collectionId),
-      })
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.collection.detail(collectionId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.collection.items(collectionId),
+        }),
+      ])
     },
   })
 }

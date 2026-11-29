@@ -21,10 +21,14 @@ const useDeleteCollection = () => {
 
   return useMutation({
     mutationFn: deleteCollection,
-    onSuccess: (_response, collectionId) =>
+    onSuccess: (_response, collectionId) => {
       queryClient.removeQueries({
         queryKey: QUERY_KEYS.collection.detail(collectionId),
-      }),
+      })
+      queryClient.removeQueries({
+        queryKey: QUERY_KEYS.collection.items(collectionId),
+      })
+    },
   })
 }
 

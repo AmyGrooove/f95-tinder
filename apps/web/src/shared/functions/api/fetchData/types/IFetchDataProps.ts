@@ -5,7 +5,7 @@ interface IFetchDataProps<TResponse = unknown> {
 
   body?: unknown
   credentials?: RequestCredentials
-  method?: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT'
+  method?: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT' | 'QUERY'
   query?: Record<string, TFetchDataQueryValue>
   readResponse?: (response: Response) => TResponse | Promise<TResponse>
   signal?: AbortSignal

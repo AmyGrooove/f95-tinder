@@ -1,38 +1,7 @@
+import type { TItemType } from '@entities/item/types/TItemType'
+import type { TTagGroup } from '@entities/tag/types/TTagGroup'
 import type { TAttemptUnit } from '@entities/userItem/types/TAttemptUnit'
 import type { TUserItemStatus } from '@entities/userItem/types/TUserItemStatus'
-
-type TItemType =
-  | 'movie'
-  | 'series'
-  | 'animatedMovie'
-  | 'animatedSeries'
-  | 'animeSeries'
-  | 'animeMovie'
-  | 'game'
-
-type TItemTagGroup =
-  | 'genre'
-  | 'subgenre'
-  | 'keyword'
-  | 'format'
-  | 'style'
-  | 'audience'
-  | 'country'
-  | 'originalLanguage'
-  | 'platform'
-  | 'duration'
-  | 'episodeDuration'
-  | 'episodeCount'
-  | 'mainStoryDuration'
-  | 'fullCompletionDuration'
-  | 'gameLength'
-  | 'releaseStatus'
-  | 'hasDefinedEnd'
-  | 'ageRestriction'
-  | 'releaseYear'
-  | 'gameMode'
-  | 'gameMechanic'
-  | 'perspective'
 
 interface IItemLanguageText {
   ru: string | null
@@ -48,7 +17,7 @@ interface IItemMedia {
 interface IItemTag {
   tagId: string
   key: string
-  group: TItemTagGroup | null
+  group: TTagGroup | null
   name: IItemLanguageText
 }
 
