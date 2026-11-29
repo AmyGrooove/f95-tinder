@@ -9,7 +9,7 @@
 | Страничный | [Нормализация](../../../../src/infrastructure/database/functions/normalizePagination/index.ts) подставляет `page=1` и `limit=50`. [Результат](../../../../src/infrastructure/database/types/IPaginationResult.ts) содержит `items`, `page`, `total`, `pages`, `isNextPage` и `isPreviousPage`. Лимит передаётся на вход и используется при расчёте числа страниц |
 | Курсорный  | Каждый маршрут определяет состав ответа, размер порции и привязку курсора                                                                                                                                                                                                                                                                                        |
 
-Сервер возвращает до 10 карточек на группу в [поиске](searchSpec.md#search), до 30 в [справочнике тегов](searchSpec.md#tags) и до 20 в [составе подборки](collectionsSpec.md#выдача-item), [библиотеке](librarySpec.md#публичный-список-библиотеки) и [рекомендациях](../requestFlows/catalog.md#recommendations). В [истории профиля](../requestFlows/profile.md#profile-history) клиент может передать `limit` со значением 10, 20 или 50. По умолчанию используется 20.
+Сервер возвращает до 10 карточек на группу в [поиске](searchSpec.md#search), до 30 в [справочнике тегов](searchSpec.md#tags) и до 20 в [составе подборки](collectionsSpec.md#выдача-item), [библиотеке](librarySpec.md#публичный-список-библиотеки) и [рекомендациях](../requestFlows/catalog.md#recommendations). В [истории профиля](../requestFlows/profile.md#profile-history) сервер возвращает до 20 событий на страницу.
 
 Чтобы продолжить выдачу, передайте полученный `nextCursor` с параметрами, предусмотренными контрактом маршрута. `nextCursor: null` обозначает конец выдачи.
 

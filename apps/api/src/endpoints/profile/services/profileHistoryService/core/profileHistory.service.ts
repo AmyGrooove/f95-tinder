@@ -25,6 +25,8 @@ import type { ProfileHistoryBodyDto } from "../dto/profileHistory.body"
 import { EProfileHistoryEvent } from "../dto/profileHistory.response"
 import type { ProfileHistoryResponseDto } from "../dto/profileHistory.response"
 
+const PROFILE_HISTORY_PAGE_SIZE = 20
+
 interface IReadProfileHistoryProps {
   profileUserId: Types.ObjectId
   body: ProfileHistoryBodyDto
@@ -43,8 +45,9 @@ class ProfileHistoryService {
 
   async readPage({
     profileUserId,
-    body: { cursor, limit = 20 },
+    body: { cursor },
   }: IReadProfileHistoryProps): Promise<ProfileHistoryResponseDto> {
+    const limit = PROFILE_HISTORY_PAGE_SIZE
     const profileId = profileUserId.toHexString()
     const profile = await this.userRepository.read.findById(profileId, {
       _id: 1,

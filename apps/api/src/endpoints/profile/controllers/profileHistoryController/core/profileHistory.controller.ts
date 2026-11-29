@@ -78,7 +78,7 @@ class ProfileHistoryController {
     examples: {
       nextPage: {
         summary: "Пример запроса",
-        value: { limit: 10, cursor: "cursorFromPreviousPage" },
+        value: { cursor: "cursorFromPreviousPage" },
       },
     },
   })

@@ -20,7 +20,7 @@ const queryUserActivity = async (
   }
 
   const page = await fetchData<IUserActivityResponse>({
-    body,
+    body: { cursor: body.cursor },
     method: 'QUERY',
     path: `/users/${userId}/activity`,
     signal,
@@ -37,7 +37,7 @@ const useQueryUserActivity = (props: IQueryUserActivityProps) => {
   const { userId, body = {} } = props
 
   return useQuery({
-    queryKey: QUERY_KEYS.user.activity(userId, body),
+    queryKey: QUERY_KEYS.user.activity(userId, { cursor: body.cursor }),
     queryFn: (context) => {
       const { signal } = context
 
