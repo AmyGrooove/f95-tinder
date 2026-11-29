@@ -170,7 +170,7 @@ JWT проверяется до чтения. Пароли — минимум 8 
 
 ## POST /account/credentialSetup
 
-Начать привязку email и пароля к аккаунту, созданному по секретному коду. **Пример:** `POST /account/credentialSetup`, `{"email":"reader@example.com","password":"example-password","accessCode":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`, access cookie. **Ответ:** 204 без тела с заголовком `Job-Id` для [чтения статуса](jobs.md#job-status).
+Начать привязку email и пароля к аккаунту, созданному по секретному коду. **Пример:** `POST /account/credentialSetup`, `{"email":"reader@example.com","password":"example-password","accessCode":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`, access cookie. **Ответ:** `202 Accepted` с JSON `{"jobId":"42"}` для [чтения статуса](jobs.md#job-status).
 
 ```mermaid
 flowchart TD
@@ -180,7 +180,7 @@ flowchart TD
     B --> C["Проверить секретный код, свободный email и паузу повторной отправки"]:::action
     C --> D[("Сохранить подтверждение и cooldown — Redis")]:::data
     D --> Q{{"Добавить mail.send с владельцем"}}:::queue
-    Q -->|Поставлено| R(["204 — Job-Id в заголовке"]):::http
+    Q -->|Поставлено| R(["202 — JSON с jobId"]):::http
     Q -.-> J[["Джоба отправки письма"]]:::job
     J --> X[/"Передать письмо в Resend"/]:::external
     Q -->|Ошибка постановки| F[("Условно удалить своё подтверждение и cooldown")]:::data
@@ -217,7 +217,7 @@ flowchart TD
 
 ## POST /account/emailChange
 
-Запросить смену email у аккаунта с паролем. **Пример:** `POST /account/emailChange`, `{"email":"new-reader@example.com","currentPassword":"example-password"}`, access cookie. **Ответ:** 204 без тела с заголовком `Job-Id` для [чтения статуса](jobs.md#job-status).
+Запросить смену email у аккаунта с паролем. **Пример:** `POST /account/emailChange`, `{"email":"new-reader@example.com","currentPassword":"example-password"}`, access cookie. **Ответ:** `202 Accepted` с JSON `{"jobId":"42"}` для [чтения статуса](jobs.md#job-status).
 
 ```mermaid
 flowchart TD
@@ -227,7 +227,7 @@ flowchart TD
     B --> C["Проверить пароль, свободный email и cooldown"]:::action
     C --> D[("Сохранить подтверждение и cooldown — Redis")]:::data
     D --> Q{{"Добавить mail.send с владельцем"}}:::queue
-    Q -->|Поставлено| R(["204 — Job-Id в заголовке"]):::http
+    Q -->|Поставлено| R(["202 — JSON с jobId"]):::http
     Q -.-> J[["Джоба отправки письма"]]:::job
     J --> X[/"Передать письмо в Resend"/]:::external
     Q -->|Ошибка постановки| F[("Условно удалить своё подтверждение и cooldown")]:::data

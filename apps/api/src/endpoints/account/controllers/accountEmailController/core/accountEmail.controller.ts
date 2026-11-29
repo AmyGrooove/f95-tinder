@@ -6,11 +6,9 @@ import {
   HttpCode,
   Patch,
   Post,
-  Res,
 } from "@nestjs/common"
 import { ApiBody, ApiConsumes, ApiCookieAuth } from "@nestjs/swagger"
 import { Throttle } from "@nestjs/throttler"
-import type { FastifyReply } from "fastify"
 
 import {
   ApiEndpoint,
@@ -18,7 +16,7 @@ import {
 } from "@infrastructure/logger/decorators/ApiEndpoint"
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 import { SWAGGER_REQUEST_ERRORS } from "@endpoints/shared/static/SWAGGER_REQUEST_ERRORS"
-import { ACCOUNT_MAIL_JOB_ID_HEADER } from "@endpoints/account/static/ACCOUNT_MAIL_JOB_ID_HEADER"
+import { AccountMailJobResponseDto } from "@endpoints/account/dto/accountMailJob.response"
 
 import {
   EmailBodyDto,
@@ -82,9 +80,8 @@ class AccountEmailController {
   }
 
   @Post()
-  @HttpCode(204)
+  @HttpCode(202)
   @Header("Cache-Control", "no-store")
-  @Header("Access-Control-Expose-Headers", ACCOUNT_MAIL_JOB_ID_HEADER)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiCookieAuth("accessCookie")
   @ApiConsumes("application/json", "application/x-www-form-urlencoded")
@@ -106,15 +103,10 @@ class AccountEmailController {
     summary: SWAGGER_DICTIONARY.account.requestEmail.summary,
     description: SWAGGER_DICTIONARY.account.requestEmail.description,
     response: {
-      status: 204,
+      status: 202,
       description: SWAGGER_DICTIONARY.common.mailQueued,
-      headers: {
-        ...SWAGGER_RESPONSE_HEADERS.noStore,
-        [ACCOUNT_MAIL_JOB_ID_HEADER]: {
-          description: SWAGGER_DICTIONARY.jobs.mailJobId,
-          schema: { type: "string" },
-        },
-      },
+      type: AccountMailJobResponseDto,
+      headers: SWAGGER_RESPONSE_HEADERS.noStore,
     },
     errors: [
       SWAGGER_REQUEST_ERRORS.bodyTooLarge,
@@ -142,10 +134,9 @@ class AccountEmailController {
   async requestEmail(
     @Cookies("__Host-accessToken") accessToken: unknown,
     @Body() body: EmailBodyDto,
-    @Res({ passthrough: true }) reply: Pick<FastifyReply, "header">,
-  ) {
+  ): Promise<AccountMailJobResponseDto> {
     const jobId = await this.accountEmailService.requestEmail(accessToken, body)
-    reply.header(ACCOUNT_MAIL_JOB_ID_HEADER, jobId)
+    return { jobId }
   }
 }
 

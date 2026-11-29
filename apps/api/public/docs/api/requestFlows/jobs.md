@@ -6,7 +6,7 @@
 
 ## GET /jobs/:jobId
 
-Возвращает текущее состояние задачи BullMQ. Пример запроса — `GET /jobs/42` с cookie `__Host-accessToken`. Операции [настройки аккаунта](account.md#request-setup) и [смены email](account.md#request-email) передают идентификатор задачи в заголовке `Job-Id`.
+Возвращает текущее состояние задачи BullMQ. Пример запроса — `GET /jobs/42` с cookie `__Host-accessToken`. Операции [настройки аккаунта](account.md#request-setup) и [смены email](account.md#request-email) возвращают идентификатор задачи в поле `jobId` ответа JSON.
 
 ```mermaid
 flowchart TD

@@ -1,3 +1,0 @@
-const ACCOUNT_MAIL_JOB_ID_HEADER = "Job-Id"
-
-export { ACCOUNT_MAIL_JOB_ID_HEADER }

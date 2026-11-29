@@ -18,7 +18,7 @@
 | `POST /account/credentialSetup`                                  | Запрос первоначальной установки email и пароля        |
 | `PATCH /account/credentialSetup`                                 | Подтверждение установки email и пароля кодом письма   |
 | `POST /account/emailChange`                                      | Запрос смены email                                    |
-| [`GET /jobs/:jobId`](../requestFlows/jobs.md#job-status)         | Статус письма по идентификатору из заголовка `Job-Id` |
+| [`GET /jobs/:jobId`](../requestFlows/jobs.md#job-status)         | Статус письма по полю `jobId` из ответа на запрос |
 | `PATCH /account/emailChange`                                     | Подтверждение смены email                             |
 | `PATCH /account/password`                                        | Смена пароля с текущим паролем                        |
 | `PATCH /account/accessCode`                                      | Перевыпуск секретного кода                            |
