@@ -1,9 +1,9 @@
-import type { ICollectionItemsBody } from '@entities/collection/api/useQueryCollectionItems'
-import type { IHomeFeedBody } from '@entities/homeFeed/api/useQueryHomeFeed'
-import type { IRecommendationsBody } from '@entities/recommendation/api/useQueryRecommendations'
-import type { ISearchBody } from '@entities/search/api/useQuerySearch'
+import type { ICollectionItemsBody } from '@entities/itemCollection/api/useQueryCollectionItems'
+import type { IHomeFeedBody } from '@entities/shared/api/useQueryHomeFeed'
+import type { IRecommendationsBody } from '@entities/item/api/useQueryRecommendations'
+import type { ISearchBody } from '@entities/shared/api/useQuerySearch'
 import type { ITagsBody } from '@entities/tag/api/useQueryTags'
-import type { IUserActivityBody } from '@entities/user/api/useQueryUserActivity'
+import type { IUserActivityBody } from '@entities/userActivity/api/useQueryUserActivity'
 import type { IUserLibraryItemsBody } from '@entities/userItem/api/useQueryUserLibraryItems'
 
 const QUERY_KEYS = {
