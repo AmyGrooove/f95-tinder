@@ -5,6 +5,10 @@ const QUERY_KEYS = {
   auth: {
     sessions: ['auth', 'sessions'],
   },
+  collection: {
+    detail: (collectionId: string) =>
+      ['collection', 'detail', collectionId.toLowerCase()] as const,
+  },
   fact: {
     random: ['fact', 'random'],
   },

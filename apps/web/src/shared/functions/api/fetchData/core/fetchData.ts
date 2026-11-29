@@ -7,8 +7,16 @@ import { ENV } from '@shared/static/ENV'
 import { readApiErrorResponse } from '../functions/readApiErrorResponse'
 import type { IFetchDataProps } from '../types/IFetchDataProps'
 
-const fetchData = async <TResponse>(props: IFetchDataProps) => {
-  const { body, credentials, method = 'GET', path, query, signal } = props
+const fetchData = async <TResponse>(props: IFetchDataProps<TResponse>) => {
+  const {
+    body,
+    credentials,
+    method = 'GET',
+    path,
+    query,
+    readResponse,
+    signal,
+  } = props
 
   const searchParameters = new URLSearchParams()
 
@@ -60,6 +68,10 @@ const fetchData = async <TResponse>(props: IFetchDataProps) => {
       ...errorResponse,
       status: response.status,
     })
+  }
+
+  if (!isNil(readResponse)) {
+    return readResponse(response)
   }
 
   if (response.status === 204) {
