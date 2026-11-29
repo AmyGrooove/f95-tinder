@@ -5,7 +5,7 @@ interface IFetchDataProps {
 
   body?: unknown
   credentials?: RequestCredentials
-  method?: 'DELETE' | 'GET' | 'PATCH' | 'POST'
+  method?: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT'
   query?: Record<string, TFetchDataQueryValue>
   signal?: AbortSignal
 }

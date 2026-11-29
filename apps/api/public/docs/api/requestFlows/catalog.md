@@ -171,7 +171,7 @@ flowchart TD
 
 <a id="recommendation-preferences-get"></a>
 
-## GET /item/recomendations/preferences
+## GET /item/recommendations/preferences
 
 Запрос читает ручные настройки владельца действующей сессии из cookie `__Host-accessToken`. Параметров и тела нет. Ответ `200` с `Cache-Control: no-store` содержит массив всех ненулевых настроек по возрастанию `tagId`. Если настроек нет, вернётся `[]`.
 
@@ -183,7 +183,7 @@ flowchart TD
 flowchart TD
     accTitle: Прочитать ручные веса тегов
     accDescr: Проверить сессию и вернуть сохранённые приоритеты тегов владельца
-    A(["GET /item/recomendations/preferences"]):::http --> B["Проверить cookie, действующую сессию и пользователя"]:::action
+    A(["GET /item/recommendations/preferences"]):::http --> B["Проверить cookie, действующую сессию и пользователя"]:::action
     B -->|Сессия недействительна| C(["401"]):::http
     B --> D[("Прочитать ручные веса пользователя — MongoDB")]:::data
     D --> E(["200 — массив весов"]):::http
@@ -193,7 +193,7 @@ flowchart TD
 
 <a id="recommendation-preferences-patch"></a>
 
-## PATCH /item/recomendations/preferences
+## PATCH /item/recommendations/preferences
 
 Передайте действующий access-cookie и JSON-массив из 1–50 изменений. Каждый `tagId` — строковый ObjectId, уникальный в запросе без учёта регистра. `weight` — число от −1 до 1 включительно. Ноль удаляет настройку, в том числе для уже удалённого тега. Для ненулевого веса тег должен существовать и входить в [группу ручных предпочтений](../../todos/recommendations/manualTagPreferences.md). В профиле разрешено до 50 ненулевых весов.
 
@@ -210,7 +210,7 @@ flowchart TD
 flowchart TD
     accTitle: Изменить ручные веса тегов
     accDescr: Проверить сессию и допустимость тегов, применить изменения одним обновлением пользователя
-    A(["PATCH /item/recomendations/preferences"]):::http --> B["Проверить запрос, CSRF, cookie и сессию"]:::action
+    A(["PATCH /item/recommendations/preferences"]):::http --> B["Проверить запрос, CSRF, cookie и сессию"]:::action
     B -->|Неверный запрос или сессия| C(["400, 401 или 403"]):::http
     B --> D[("Проверить теги ненулевых весов — MongoDB")]:::data
     D --> E[("Атомарно изменить указанные веса в пределах лимита — MongoDB")]:::data

@@ -121,7 +121,7 @@ if (first.nextCursor !== null) {
 
 ### Изменение ручных предпочтений
 
-[`GET /item/recomendations/preferences`](requestFlows/catalog.md#recommendation-preferences-get) возвращает массив всех сохранённых ненулевых весов вошедшего пользователя. [`PATCH /item/recomendations/preferences`](requestFlows/catalog.md#recommendation-preferences-patch) принимает массив изменений в том же формате и возвращает текущий массив весов. Вес от −1 до 1, ноль удаляет настройку. Следующая выдача без курсора использует изменения без переобучения модели. Уже открытая выдача продолжает свой снимок.
+[`GET /item/recommendations/preferences`](requestFlows/catalog.md#recommendation-preferences-get) возвращает массив всех сохранённых ненулевых весов вошедшего пользователя. [`PATCH /item/recommendations/preferences`](requestFlows/catalog.md#recommendation-preferences-patch) принимает массив изменений в том же формате и возвращает текущий массив весов. Вес от −1 до 1, ноль удаляет настройку. Следующая выдача без курсора использует изменения без переобучения модели. Уже открытая выдача продолжает свой снимок.
 
 ### Оценка качества
 

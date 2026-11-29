@@ -24,6 +24,7 @@ const fetchData = async <TResponse>(props: IFetchDataProps) => {
 
   const queryString = searchParameters.toString()
   const headers = new Headers()
+  const isFormData = body instanceof FormData
   const apiUrlKey =
     typeof window === 'undefined' ? 'API_URL' : 'NEXT_PUBLIC_API_URL'
   const apiUrl = ENV[apiUrlKey]?.replace(/\/+$/, '')
@@ -32,16 +33,19 @@ const fetchData = async <TResponse>(props: IFetchDataProps) => {
     throw new Error(`${apiUrlKey} is not configured`)
   }
 
-  if (!isNil(body)) {
+  if (!isNil(body) && !isFormData) {
     headers.set('Content-Type', 'application/json')
   }
+
+  const requestBody =
+    isFormData || isNil(body) ? (body ?? undefined) : JSON.stringify(body)
 
   const response = await fetch(
     `${apiUrl}${path.startsWith('/') ? path : `/${path}`}${
       isEmptyString(queryString) ? '' : `?${queryString}`
     }`,
     {
-      body: isNil(body) ? undefined : JSON.stringify(body),
+      body: requestBody,
       credentials,
       headers,
       method,

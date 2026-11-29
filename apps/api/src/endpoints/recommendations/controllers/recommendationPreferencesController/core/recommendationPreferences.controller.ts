@@ -36,7 +36,7 @@ const authErrors = [
 
 @ApiCookieAuth("accessCookie")
 @ApiExtraModels(RecommendationTagPreferenceDto)
-@Controller("item/recomendations/preferences")
+@Controller("item/recommendations/preferences")
 class RecommendationPreferencesController {
   constructor(private readonly service: RecommendationPreferencesService) {}
 
