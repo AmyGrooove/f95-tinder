@@ -7,7 +7,7 @@ WORKDIR /app
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 
-RUN npm install --global pnpm@12.5.1
+RUN npm install --global pnpm@12.23.0
 
 
 # ---------- Dependencies ----------

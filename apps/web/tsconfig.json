@@ -18,12 +18,11 @@
     "noUnusedParameters": true,
     "jsx": "react-jsx",
     "plugins": [{ "name": "next" }],
-    "baseUrl": ".",
     "paths": {
-      "@entities/*": ["src/entities/*"],
-      "@routes/*": ["src/routes/*"],
-      "@providers/*": ["src/providers/*"],
-      "@shared/*": ["src/shared/*"]
+      "@entities/*": ["./src/entities/*"],
+      "@routes/*": ["./src/routes/*"],
+      "@providers/*": ["./src/providers/*"],
+      "@shared/*": ["./src/shared/*"]
     },
     "strict": true,
     "allowJs": false
