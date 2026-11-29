@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
+import { QUERY_KEYS } from '@entities/shared/static/QUERY_KEYS'
 import { fetchData } from '@shared/functions/api/fetchData'
 import { isNil } from '@shared/functions/checks/isNil'
 
@@ -20,7 +21,7 @@ const getRandomFact = async (signal?: AbortSignal) => {
 
 const useGetRandomFact = () => {
   return useQuery({
-    queryKey: ['fact', 'random'],
+    queryKey: QUERY_KEYS.fact.random,
     queryFn: ({ signal }) => getRandomFact(signal),
     staleTime: 0,
   })
