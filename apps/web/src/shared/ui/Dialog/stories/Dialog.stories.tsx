@@ -4,7 +4,7 @@ import { Dialog } from '../core/Dialog'
 import { setDialog } from '../stores/dialogStore'
 
 const meta = {
-  title: 'Shared/UI/Dialog',
+  title: 'Shared/Dialog',
   component: Dialog,
   tags: ['autodocs'],
 } satisfies Meta<typeof Dialog>

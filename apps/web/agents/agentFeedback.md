@@ -1,3 +1,4 @@
 # Agent feedback
 
 - When adding or renaming an agent-documentation Markdown file, use lower camelCase for its basename and preserve fixed names such as AGENTS.md. Check the resulting filenames and update incoming links to match their exact spelling.
+- When adding API guards, use the public helpers under `src/shared/functions/checks` where their semantics fit. Use `isNil` when both `null` and `undefined` are absent, and `isEmptyString` when whitespace-only strings are empty.

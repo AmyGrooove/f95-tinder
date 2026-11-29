@@ -3,7 +3,7 @@ import { Box } from '@shared/ui/Box'
 import { Separator } from '../core/Separator'
 
 const meta = {
-  title: 'Shared/UI/Separator',
+  title: 'Shared/Separator',
   component: Separator,
   tags: ['autodocs'],
   args: {

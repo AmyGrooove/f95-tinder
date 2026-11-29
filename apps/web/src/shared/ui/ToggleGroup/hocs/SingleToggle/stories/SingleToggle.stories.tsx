@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { SingleToggle } from '../core/SingleToggle'
 
 const meta = {
-  title: 'Shared/UI/SingleToggle',
+  title: 'Shared/SingleToggle',
   component: SingleToggle,
   tags: ['autodocs'],
   args: {

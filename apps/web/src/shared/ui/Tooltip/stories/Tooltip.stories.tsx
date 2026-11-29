@@ -4,7 +4,7 @@ import { Icon } from '@shared/ui/Icon'
 import { Tooltip } from '../core/Tooltip'
 
 const meta = {
-  title: 'Shared/UI/Tooltip',
+  title: 'Shared/Tooltip',
   component: Tooltip,
   tags: ['autodocs'],
   args: {

@@ -4,7 +4,7 @@ import { Icon } from '@shared/ui/Icon'
 import { Badge } from '../core/Badge'
 
 const meta = {
-  title: 'Shared/UI/Badge',
+  title: 'Shared/Badge',
   component: Badge,
   tags: ['autodocs'],
   args: {

@@ -10,7 +10,7 @@ import { updateToast } from '../functions/updateToast'
 import { TOAST_MANAGER } from '../static/TOAST_MANAGER'
 
 const meta = {
-  title: 'Shared/UI/Toast',
+  title: 'Shared/Toast',
   component: Toast,
   tags: ['autodocs'],
   decorators: [

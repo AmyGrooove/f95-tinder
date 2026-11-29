@@ -3,7 +3,7 @@ import { Box } from '@shared/ui/Box'
 import { Skeleton } from '../core/Skeleton'
 
 const meta = {
-  title: 'Shared/UI/Skeleton',
+  title: 'Shared/Skeleton',
   component: Skeleton,
   tags: ['autodocs'],
   args: {

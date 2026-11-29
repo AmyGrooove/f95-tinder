@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import { Box } from '../core/Box'
 
 const meta = {
-  title: 'Shared/UI/Box',
+  title: 'Shared/Box',
   component: Box,
   tags: ['autodocs'],
   args: {

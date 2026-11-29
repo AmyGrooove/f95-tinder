@@ -6,7 +6,7 @@ import { Text } from '@shared/ui/Text'
 import { Attachment } from '../core/Attachment'
 
 const meta = {
-  title: 'Shared/UI/Attachment',
+  title: 'Shared/Attachment',
   component: Attachment,
   tags: ['autodocs'],
   args: {

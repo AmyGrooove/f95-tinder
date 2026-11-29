@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { Select } from '../core/Select'
 
 const meta = {
-  title: 'Shared/UI/Select',
+  title: 'Shared/Select',
   component: Select,
   tags: ['autodocs'],
   args: {

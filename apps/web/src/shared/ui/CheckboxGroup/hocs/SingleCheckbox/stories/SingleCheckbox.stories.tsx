@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { SingleCheckbox } from '../core/SingleCheckbox'
 
 const meta = {
-  title: 'Shared/UI/SingleCheckbox',
+  title: 'Shared/SingleCheckbox',
   component: SingleCheckbox,
   tags: ['autodocs'],
   args: {

@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { Pagination } from '../core/Pagination'
 
 const meta = {
-  title: 'Shared/UI/Pagination',
+  title: 'Shared/Pagination',
   component: Pagination,
   tags: ['autodocs'],
   args: {

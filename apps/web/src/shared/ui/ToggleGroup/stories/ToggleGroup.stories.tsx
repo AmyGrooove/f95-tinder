@@ -10,7 +10,7 @@ const options: IToggleGroupOption[] = [
 ]
 
 const meta = {
-  title: 'Shared/UI/ToggleGroup',
+  title: 'Shared/ToggleGroup',
   component: ToggleGroup,
   tags: ['autodocs'],
   args: {

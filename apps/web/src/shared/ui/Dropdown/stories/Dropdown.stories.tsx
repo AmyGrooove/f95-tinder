@@ -6,7 +6,7 @@ import { Icon } from '@shared/ui/Icon'
 import { Dropdown } from '../core/Dropdown'
 
 const meta = {
-  title: 'Shared/UI/Dropdown',
+  title: 'Shared/Dropdown',
   component: Dropdown,
   tags: ['autodocs'],
   args: {

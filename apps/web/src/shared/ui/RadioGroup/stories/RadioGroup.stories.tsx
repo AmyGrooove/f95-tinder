@@ -9,7 +9,7 @@ const options = [
 ]
 
 const meta = {
-  title: 'Shared/UI/RadioGroup',
+  title: 'Shared/RadioGroup',
   component: RadioGroup,
   tags: ['autodocs'],
   args: {

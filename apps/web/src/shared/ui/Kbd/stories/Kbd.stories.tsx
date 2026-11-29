@@ -4,7 +4,7 @@ import { Button } from '@shared/ui/Button'
 import { Kbd } from '../core/Kbd'
 
 const meta = {
-  title: 'Shared/UI/Kbd',
+  title: 'Shared/Kbd',
   component: Kbd,
   tags: ['autodocs'],
   args: {

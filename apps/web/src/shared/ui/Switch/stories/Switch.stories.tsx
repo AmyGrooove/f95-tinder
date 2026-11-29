@@ -4,7 +4,7 @@ import { Box } from '@shared/ui/Box'
 import { Switch } from '../core/Switch'
 
 const meta = {
-  title: 'Shared/UI/Switch',
+  title: 'Shared/Switch',
   component: Switch,
   tags: ['autodocs'],
   args: {

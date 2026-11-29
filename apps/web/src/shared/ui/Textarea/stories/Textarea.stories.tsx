@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { Textarea } from '../core/Textarea'
 
 const meta = {
-  title: 'Shared/UI/Textarea',
+  title: 'Shared/Textarea',
   component: Textarea,
   tags: ['autodocs'],
   args: {

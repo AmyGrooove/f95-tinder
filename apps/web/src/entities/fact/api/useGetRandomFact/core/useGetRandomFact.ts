@@ -1,0 +1,29 @@
+import { useQuery } from '@tanstack/react-query'
+
+import { fetchData } from '@shared/functions/api/fetchData'
+import { isNil } from '@shared/functions/checks/isNil'
+
+import type { IRandomFactResponse } from '../types/IRandomFactResponse'
+
+const getRandomFact = async (signal?: AbortSignal) => {
+  const fact = await fetchData<IRandomFactResponse>({
+    path: '/facts/random',
+    signal,
+  })
+
+  if (isNil(fact)) {
+    throw new Error('Random fact response is empty')
+  }
+
+  return fact
+}
+
+const useGetRandomFact = () => {
+  return useQuery({
+    queryKey: ['fact', 'random'],
+    queryFn: ({ signal }) => getRandomFact(signal),
+    staleTime: 0,
+  })
+}
+
+export { getRandomFact, useGetRandomFact }

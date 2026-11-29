@@ -6,7 +6,7 @@ import { Text } from '@shared/ui/Text'
 import { Collapsible } from '../core/Collapsible'
 
 const meta = {
-  title: 'Shared/UI/Collapsible',
+  title: 'Shared/Collapsible',
   component: Collapsible,
   tags: ['autodocs'],
   args: {

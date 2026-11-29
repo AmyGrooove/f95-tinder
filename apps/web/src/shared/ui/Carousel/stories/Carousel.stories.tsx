@@ -37,7 +37,7 @@ const items = [
 ]
 
 const meta = {
-  title: 'Shared/UI/Carousel',
+  title: 'Shared/Carousel',
   component: Carousel,
   tags: ['autodocs'],
   args: {

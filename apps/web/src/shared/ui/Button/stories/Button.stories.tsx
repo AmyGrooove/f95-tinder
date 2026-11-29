@@ -4,7 +4,7 @@ import { Icon } from '@shared/ui/Icon'
 import { Button } from '../core/Button'
 
 const meta = {
-  title: 'Shared/UI/Button',
+  title: 'Shared/Button',
   component: Button,
   tags: ['autodocs'],
   args: {

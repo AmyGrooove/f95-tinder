@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { Progress } from '../core/Progress'
 
 const meta = {
-  title: 'Shared/UI/Progress',
+  title: 'Shared/Progress',
   component: Progress,
   tags: ['autodocs'],
   argTypes: {

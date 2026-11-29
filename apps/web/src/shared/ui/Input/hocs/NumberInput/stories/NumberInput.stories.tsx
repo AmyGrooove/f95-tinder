@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { NumberInput } from '../core/NumberInput'
 
 const meta = {
-  title: 'Shared/UI/NumberInput',
+  title: 'Shared/NumberInput',
   component: NumberInput,
   tags: ['autodocs'],
   args: {

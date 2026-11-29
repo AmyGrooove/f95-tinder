@@ -8,7 +8,7 @@ import type { TIconName } from '../types/TIconName'
 const iconNames = Object.keys(ICON_COMPONENTS) as TIconName[]
 
 const meta = {
-  title: 'Shared/UI/Icon',
+  title: 'Shared/Icon',
   component: Icon,
   tags: ['autodocs'],
   args: {

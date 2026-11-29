@@ -9,7 +9,7 @@ const options = [
 ]
 
 const meta = {
-  title: 'Shared/UI/CheckboxGroup',
+  title: 'Shared/CheckboxGroup',
   component: CheckboxGroup,
   tags: ['autodocs'],
   args: {

@@ -1,5 +1,6 @@
 import { ApiError } from '@shared/static/ApiError'
 import { isArray } from '@shared/functions/checks/isArray'
+import { isEmptyString } from '@shared/functions/checks/isEmptyString'
 import { isNil } from '@shared/functions/checks/isNil'
 import { ENV } from '@shared/static/ENV'
 
@@ -23,10 +24,12 @@ const fetchData = async <TResponse>(props: IFetchDataProps) => {
 
   const queryString = searchParameters.toString()
   const headers = new Headers()
-  const apiUrl = ENV.API_URL?.replace(/\/+$/, '')
+  const apiUrlKey =
+    typeof window === 'undefined' ? 'API_URL' : 'NEXT_PUBLIC_API_URL'
+  const apiUrl = ENV[apiUrlKey]?.replace(/\/+$/, '')
 
-  if (isNil(apiUrl) || apiUrl === '') {
-    throw new Error('API_URL is not configured')
+  if (isNil(apiUrl) || isEmptyString(apiUrl)) {
+    throw new Error(`${apiUrlKey} is not configured`)
   }
 
   if (!isNil(body)) {
@@ -35,7 +38,7 @@ const fetchData = async <TResponse>(props: IFetchDataProps) => {
 
   const response = await fetch(
     `${apiUrl}${path.startsWith('/') ? path : `/${path}`}${
-      queryString !== '' ? `?${queryString}` : ''
+      isEmptyString(queryString) ? '' : `?${queryString}`
     }`,
     {
       body: isNil(body) ? undefined : JSON.stringify(body),
