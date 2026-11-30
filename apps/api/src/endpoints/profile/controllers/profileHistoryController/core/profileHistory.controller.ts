@@ -1,3 +1,4 @@
+import { resolveResponseLanguage } from "@endpoints/shared/functions/resolveResponseLanguage"
 import {
   Body,
   Controller,
@@ -6,8 +7,9 @@ import {
   Param,
   QueryMethod,
   UseInterceptors,
+  Headers,
 } from "@nestjs/common"
-import { ApiBody, ApiConsumes, ApiParam } from "@nestjs/swagger"
+import { ApiBody, ApiConsumes, ApiParam, ApiHeader } from "@nestjs/swagger"
 import { Types } from "mongoose"
 
 import {
@@ -39,7 +41,7 @@ const {
 const ITEM_EVENT_EXAMPLE = {
   item: {
     itemId: "000000000000000000000002",
-    title: { ru: "Орбита", en: "Orbit" },
+    title: "Орбита",
     posterUrl: "https://cdn.example.com/posters/orbit.webp",
   },
   createdAt: "2026-11-26T12:00:00Z",
@@ -48,7 +50,7 @@ const ITEM_EVENT_EXAMPLE = {
 const COLLECTION_EVENT_EXAMPLE = {
   collection: {
     collectionId: "000000000000000000000010",
-    title: { ru: "Космос в кино", en: "Space in Film" },
+    title: "Космос в кино",
     data: {},
     posterUrl: null,
   },
@@ -177,14 +179,23 @@ class ProfileHistoryController {
       { status: 429, description: common.rateLimitExceeded },
     ],
   })
+  @ApiHeader({
+    name: "Accept-Language",
+    required: false,
+    description: SWAGGER_DICTIONARY.common.responseLanguage,
+  })
   readPage(
     @Param("userId", MongoObjectIdHandler) profileUserId: Types.ObjectId,
     @Body() body: ProfileHistoryBodyDto,
+    @Headers("accept-language") acceptLanguage?: string,
   ) {
-    return this.profileHistoryService.readPage({
-      profileUserId,
-      body,
-    })
+    return this.profileHistoryService.readPage(
+      {
+        profileUserId,
+        body,
+      },
+      resolveResponseLanguage(acceptLanguage),
+    )
   }
 }
 

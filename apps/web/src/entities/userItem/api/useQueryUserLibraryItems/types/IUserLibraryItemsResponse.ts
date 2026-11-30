@@ -33,10 +33,7 @@ interface IUserLibraryItemDetails {
 interface IUserLibraryItem {
   itemId: string
   type: TItemType
-  title: {
-    ru: string | null
-    en: string | null
-  }
+  title: string
   posterUrl: string | null
   owner: IUserLibraryItemOwner
   details: IUserLibraryItemDetails

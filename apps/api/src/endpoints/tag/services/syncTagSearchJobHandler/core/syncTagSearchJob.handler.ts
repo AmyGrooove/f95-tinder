@@ -1,7 +1,6 @@
 import { Injectable } from "@nestjs/common"
 import type { Types } from "mongoose"
 
-import { mapLanguageText } from "@endpoints/shared/functions/mapLanguageText"
 import { isNil } from "@shared/functions/checks/isNil"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
 
@@ -94,7 +93,7 @@ class SyncTagSearchJobHandler implements IJobHandler<null> {
         id: String(tag._id),
         key: tag.key,
         group: tag.group ?? ungrouped,
-        name: mapLanguageText(tag.name),
+        name: { ru: tag.name?.ru ?? null, en: tag.name?.en ?? null },
       }))
 
       await this.searchService.upsert(index, documents, true)

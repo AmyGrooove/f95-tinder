@@ -2,7 +2,6 @@ import { ApiProperty } from "@nestjs/swagger"
 
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 import { EItemType } from "@entities/item/schemas/EItemType"
-import { LanguageTextResponseDto } from "@entities/shared/dto/response/languageText.response"
 import { USER_ITEM_LIBRARY_STATUSES } from "@entities/userItem/static/USER_ITEM_LIBRARY_STATUSES"
 import type { TLibraryStatus } from "@entities/userItem/types/TLibraryStatus"
 
@@ -21,8 +20,8 @@ class RecommendationCardResponseDto {
   @ApiProperty({ enum: EItemType })
   type: EItemType
 
-  @ApiProperty({ type: LanguageTextResponseDto })
-  title: LanguageTextResponseDto
+  @ApiProperty({ type: String })
+  title: string
 
   @ApiProperty({
     type: String,

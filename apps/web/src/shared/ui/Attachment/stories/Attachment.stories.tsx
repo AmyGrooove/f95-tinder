@@ -11,7 +11,7 @@ const meta = {
   tags: ['autodocs'],
   args: {
     alt: 'Предпросмотр вложения',
-    src: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160"><rect width="240" height="160" fill="steelblue"/><circle cx="120" cy="80" r="48" fill="gold"/></svg>')}`,
+    src: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee',
   },
   argTypes: {
     className: { control: 'text' },
@@ -20,6 +20,15 @@ const meta = {
       control: { type: 'text' },
       table: {
         type: { summary: 'string' },
+      },
+    },
+    fallbackIcon: {
+      description: 'Иконка при ошибке загрузки изображения.',
+      control: { type: 'select' },
+      options: ['imageOff', 'image', 'alertCircle'],
+      table: {
+        type: { summary: 'TIconName' },
+        defaultValue: { summary: 'imageOff' },
       },
     },
     src: {
@@ -47,6 +56,20 @@ const DocsPreview: TStory = {
 const Error: TStory = {
   args: {
     src: 'data:image/png;base64,broken',
+  },
+}
+
+const FallbackIcon: TStory = {
+  name: 'Своя иконка при ошибке загрузки',
+  args: {
+    fallbackIcon: 'image',
+    src: 'data:image/png;base64,broken',
+  },
+}
+
+const NullSrc: TStory = {
+  args: {
+    src: null,
   },
 }
 
@@ -92,5 +115,12 @@ const SourceChange: TStory = {
   },
 }
 
-export { BelowViewport, DocsPreview, Error, SourceChange }
+export {
+  DocsPreview,
+  BelowViewport,
+  Error,
+  FallbackIcon,
+  NullSrc,
+  SourceChange,
+}
 export default meta

@@ -1,3 +1,4 @@
+import { ELanguage } from "@entities/shared/schemas/ELanguage"
 import { Injectable, NotFoundException } from "@nestjs/common"
 
 import { resolveMediaUrl } from "@endpoints/shared/functions/resolveMediaUrl"
@@ -18,7 +19,9 @@ class FactService {
     private readonly storageService: StorageService,
   ) {}
 
-  async getRandom(): Promise<FactResponseDto> {
+  async getRandom(
+    responseLanguage = ELanguage.RUSSIAN,
+  ): Promise<FactResponseDto> {
     const fact = await this.factRepository.sampleOne()
 
     if (isNil(fact)) {
@@ -36,7 +39,7 @@ class FactService {
 
     return {
       factId: fact._id.toHexString(),
-      text: mapLanguageText(fact.text),
+      text: mapLanguageText(fact.text, responseLanguage) ?? "",
       author: isNil(author)
         ? null
         : {

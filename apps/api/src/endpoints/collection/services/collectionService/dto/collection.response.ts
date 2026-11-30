@@ -85,8 +85,7 @@ class CollectionViewerResponseDto {
   progress: number
 }
 
-@ApiExtraModels(CollectionGroupBlockResponseDto, CollectionTextBlockResponseDto)
-class CollectionResponseDto {
+class CollectionResponseFieldsDto {
   @ApiProperty({ type: CollectionAuthorResponseDto, nullable: true })
   author: CollectionAuthorResponseDto | null
 
@@ -99,18 +98,36 @@ class CollectionResponseDto {
   @ApiProperty({ enum: ECollectionType })
   type: ECollectionType
 
-  @ApiProperty({ type: LanguageTextResponseDto })
-  title: LanguageTextResponseDto
-
-  @ApiProperty({ type: LanguageTextResponseDto })
-  description: LanguageTextResponseDto
-
   @ApiProperty({
     type: String,
     nullable: true,
     description: SWAGGER_DICTIONARY.collection.posterUrl,
   })
   posterUrl: string | null
+
+  @ApiProperty({ type: String, format: "date-time" })
+  createdAt: string
+
+  @ApiProperty({ type: String, format: "date-time" })
+  updatedAt: string
+
+  @ApiProperty({ type: CollectionDetailsSummaryResponseDto })
+  summary: CollectionDetailsSummaryResponseDto
+
+  @ApiPropertyOptional({
+    type: CollectionViewerResponseDto,
+    description: SWAGGER_DICTIONARY.collection.viewer,
+  })
+  viewer?: CollectionViewerResponseDto
+}
+
+@ApiExtraModels(CollectionGroupBlockResponseDto, CollectionTextBlockResponseDto)
+class CollectionEditorResponseDto extends CollectionResponseFieldsDto {
+  @ApiProperty({ type: LanguageTextResponseDto })
+  title: LanguageTextResponseDto
+
+  @ApiProperty({ type: LanguageTextResponseDto })
+  description: LanguageTextResponseDto
 
   @ApiProperty({
     type: "array",
@@ -129,21 +146,63 @@ class CollectionResponseDto {
     },
   })
   blocks: (CollectionGroupBlockResponseDto | CollectionTextBlockResponseDto)[]
-
-  @ApiProperty({ type: String, format: "date-time" })
-  createdAt: string
-
-  @ApiProperty({ type: String, format: "date-time" })
-  updatedAt: string
-
-  @ApiProperty({ type: CollectionDetailsSummaryResponseDto })
-  summary: CollectionDetailsSummaryResponseDto
-
-  @ApiPropertyOptional({
-    type: CollectionViewerResponseDto,
-    description: SWAGGER_DICTIONARY.collection.viewer,
-  })
-  viewer?: CollectionViewerResponseDto
 }
 
-export { CollectionResponseDto }
+class LocalizedCollectionGroupBlockResponseDto extends OmitType(
+  CollectionGroupBlockResponseDto,
+  ["title", "description"] as const,
+) {
+  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
+  title: string | null
+
+  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
+  description: string | null
+}
+
+class LocalizedCollectionTextBlockResponseDto extends OmitType(
+  CollectionTextBlockResponseDto,
+  ["content"] as const,
+) {
+  @ApiProperty({ type: String })
+  content: string
+}
+
+@ApiExtraModels(
+  LocalizedCollectionGroupBlockResponseDto,
+  LocalizedCollectionTextBlockResponseDto,
+)
+class CollectionResponseDto extends CollectionResponseFieldsDto {
+  @ApiProperty({ type: String })
+  title: string
+
+  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
+  description: string | null
+
+  @ApiProperty({
+    type: "array",
+    items: {
+      oneOf: [
+        { $ref: getSchemaPath(LocalizedCollectionGroupBlockResponseDto) },
+        { $ref: getSchemaPath(LocalizedCollectionTextBlockResponseDto) },
+      ],
+      discriminator: {
+        propertyName: "type",
+        mapping: {
+          group: getSchemaPath(LocalizedCollectionGroupBlockResponseDto),
+          text: getSchemaPath(LocalizedCollectionTextBlockResponseDto),
+        },
+      },
+    },
+  })
+  blocks: (
+    | LocalizedCollectionGroupBlockResponseDto
+    | LocalizedCollectionTextBlockResponseDto
+  )[]
+}
+
+export {
+  CollectionEditorResponseDto,
+  CollectionResponseDto,
+  LocalizedCollectionGroupBlockResponseDto,
+  LocalizedCollectionTextBlockResponseDto,
+}

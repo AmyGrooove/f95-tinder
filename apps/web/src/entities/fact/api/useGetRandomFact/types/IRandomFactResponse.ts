@@ -7,7 +7,7 @@ interface IRandomFactAuthor {
 
 interface IRandomFactResponse {
   factId: string
-  text: { ru: string | null; en: string | null }
+  text: string
   author: IRandomFactAuthor | null
 }
 

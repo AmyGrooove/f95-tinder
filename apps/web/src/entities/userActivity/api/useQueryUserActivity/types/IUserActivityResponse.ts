@@ -1,12 +1,7 @@
 import type { TUserItemStatus } from '@entities/userItem/types/TUserItemStatus'
 
-interface IUserActivityTitle {
-  ru: string | null
-  en: string | null
-}
-
 interface IUserActivityCard<TData> {
-  title: IUserActivityTitle | null
+  title: string | null
   posterUrl: string | null
   data: TData
 }

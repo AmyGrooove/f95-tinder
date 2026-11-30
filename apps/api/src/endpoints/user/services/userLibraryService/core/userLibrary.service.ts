@@ -48,6 +48,7 @@ class UserLibraryService {
 
   async readPage(
     props: IReadUserLibraryProps,
+    responseLanguage = ELanguage.RUSSIAN,
   ): Promise<UserLibraryResponseDto> {
     const { id, body, accessToken } = props
     const { cursor, search, sorting } = body
@@ -142,7 +143,7 @@ class UserLibraryService {
     const items = page.map((entry) => ({
       itemId: entry.item._id.toHexString(),
       type: entry.item.type,
-      title: mapLanguageText(entry.item.title),
+      title: mapLanguageText(entry.item.title, responseLanguage) ?? "",
       posterUrl:
         mapMediaSources(entry.item.media, this.storageService)[0]?.src ?? null,
       owner: {

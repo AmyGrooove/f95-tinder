@@ -1,3 +1,4 @@
+import { ELanguage } from "@entities/shared/schemas/ELanguage"
 import { randomInt } from "node:crypto"
 import { Injectable, UnauthorizedException } from "@nestjs/common"
 
@@ -49,16 +50,17 @@ class HomeFeedService {
   async getFeed(
     accessToken: unknown,
     body: HomeFeedBodyDto,
+    responseLanguage = ELanguage.RUSSIAN,
   ): Promise<HomeFeedResponseDto> {
     const [libraryContinueStatus, dailyFeed] = await Promise.all([
       this.readLibraryContinueStatus(accessToken, body),
-      this.readDailyFeed(),
+      this.readDailyFeed(responseLanguage),
     ])
 
     return { ...dailyFeed, libraryContinueStatus }
   }
 
-  private async readDailyFeed() {
+  private async readDailyFeed(responseLanguage: ELanguage) {
     const { date, blocks } = await this.getOrCreateDailySelection()
     const factIds = blocks
       .filter(({ type }) => type === FACT)
@@ -108,7 +110,7 @@ class HomeFeedService {
       responseBlocks.push({
         type,
         factId: id,
-        text: mapLanguageText(fact.text),
+        text: mapLanguageText(fact.text, responseLanguage) ?? "",
         author: isNil(user)
           ? null
           : {

@@ -1,7 +1,6 @@
 import { ApiExtraModels, ApiProperty, getSchemaPath } from "@nestjs/swagger"
 
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
-import { LanguageTextResponseDto } from "@entities/shared/dto/response/languageText.response"
 import { EUserItemStatus } from "@entities/userItem/schemas/EUserItemStatus"
 import { REGEX } from "@shared/static/REGEX"
 
@@ -19,8 +18,8 @@ enum EProfileHistoryEvent {
 }
 
 class ProfileHistoryCardDto {
-  @ApiProperty({ type: LanguageTextResponseDto, nullable: true })
-  title: LanguageTextResponseDto | null
+  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
+  title: string | null
 
   @ApiProperty({ type: String, nullable: true, description: event.posterUrl })
   posterUrl: string | null

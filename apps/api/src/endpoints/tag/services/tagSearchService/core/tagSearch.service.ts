@@ -1,3 +1,5 @@
+import { ELanguage } from "@entities/shared/schemas/ELanguage"
+import { mapLanguageText } from "@endpoints/shared/functions/mapLanguageText"
 import { Injectable, ServiceUnavailableException } from "@nestjs/common"
 
 import { DICTIONARY } from "@entities/shared/static/DICTIONARY"
@@ -24,7 +26,10 @@ class TagSearchService {
     private readonly cursorService: CursorService,
   ) {}
 
-  async search(props: TagsBodyDto): Promise<TagsResponseDto> {
+  async search(
+    props: TagsBodyDto,
+    responseLanguage = ELanguage.RUSSIAN,
+  ): Promise<TagsResponseDto> {
     const { search = "", groups = [], cursor } = props
     const limit = 30
 
@@ -80,7 +85,7 @@ class TagSearchService {
         tagId: id,
         key,
         group: group === ungrouped ? null : group,
-        name: { ru: name.ru, en: name.en },
+        name: mapLanguageText(name, responseLanguage),
       }
     })
     const nextCursor =

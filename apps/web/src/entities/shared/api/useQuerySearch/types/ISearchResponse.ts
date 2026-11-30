@@ -2,11 +2,6 @@ import type { TCollectionType } from '@entities/collection/types/TCollectionType
 import type { TItemType } from '@entities/item/types/TItemType'
 import type { TUserItemStatus } from '@entities/userItem/types/TUserItemStatus'
 
-interface ISearchTitle {
-  ru: string | null
-  en: string | null
-}
-
 interface ISearchItemViewer {
   status: TUserItemStatus
   rating: number | null
@@ -15,7 +10,7 @@ interface ISearchItemViewer {
 interface ISearchItem {
   itemId: string
   type: TItemType
-  title: ISearchTitle
+  title: string
   posterUrl: string | null
   ratingAverage: number | null
   viewer: ISearchItemViewer | null
@@ -37,7 +32,7 @@ interface ISearchCollectionSummary {
 interface ISearchCollection {
   collectionId: string
   type: TCollectionType
-  title: ISearchTitle
+  title: string
   posterUrl: string | null
   author: ISearchUser | null
   isSiteCollection: boolean

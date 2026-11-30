@@ -1,3 +1,4 @@
+import { ELanguage } from "@entities/shared/schemas/ELanguage"
 import { Injectable, NotFoundException } from "@nestjs/common"
 import type { Types } from "mongoose"
 
@@ -40,6 +41,7 @@ class ItemService {
   async getById(
     id: Types.ObjectId,
     accessToken?: unknown,
+    responseLanguage = ELanguage.RUSSIAN,
   ): Promise<ItemResponseDto> {
     const item = await this.itemRepository.read.findOne(
       { _id: id, deletedAt: null },
@@ -63,8 +65,8 @@ class ItemService {
     }
 
     const [tags, relations, summary, viewer] = await Promise.all([
-      this.readTags(id),
-      this.readRelations(id),
+      this.readTags(id, responseLanguage),
+      this.readRelations(id, responseLanguage),
       this.readSummary(id),
       isUndefined(accessToken)
         ? undefined
@@ -73,9 +75,9 @@ class ItemService {
     const { movie, series, game } = item
 
     return {
-      ...mapItemTitle(item),
+      ...mapItemTitle(item, responseLanguage),
       media: this.mapMedia(item.media ?? []),
-      description: mapLanguageText(item.description),
+      description: mapLanguageText(item.description, responseLanguage),
       aliases: item.aliases ?? [],
       tags,
       relations,
@@ -164,7 +166,10 @@ class ItemService {
     }
   }
 
-  private async readTags(id: Types.ObjectId): Promise<ItemResponseDto["tags"]> {
+  private async readTags(
+    id: Types.ObjectId,
+    responseLanguage: ELanguage,
+  ): Promise<ItemResponseDto["tags"]> {
     const assignments = await this.tagItemRepository.read.findMany(
       { item: id },
       { tag: 1 },
@@ -202,7 +207,7 @@ class ItemService {
               tagId: tag._id.toHexString(),
               key: tag.key,
               group: tag.group ?? null,
-              name: mapLanguageText(tag.name),
+              name: mapLanguageText(tag.name, responseLanguage),
             },
           ]
     })
@@ -210,6 +215,7 @@ class ItemService {
 
   private async readRelations(
     id: Types.ObjectId,
+    responseLanguage: ELanguage,
   ): Promise<ItemResponseDto["relations"]> {
     const links = await this.itemRelationRepository.read.findMany(
       { $or: [{ "first.item": id }, { "second.item": id }] },
@@ -279,16 +285,19 @@ class ItemService {
       return [
         {
           itemId: item._id.toHexString(),
-          ...mapItemTitle(item),
+          ...mapItemTitle(item, responseLanguage),
           posterUrl:
             mapMediaSources(posters, this.storageService)[0]?.src ?? null,
           role: {
             roleId: role._id.toHexString(),
             key: role.key,
-            name: {
-              ru: roleNameOverride?.ru ?? role.name?.ru ?? null,
-              en: roleNameOverride?.en ?? role.name?.en ?? null,
-            },
+            name: mapLanguageText(
+              {
+                ru: roleNameOverride?.ru ?? role.name?.ru ?? null,
+                en: roleNameOverride?.en ?? role.name?.en ?? null,
+              },
+              responseLanguage,
+            ),
           },
         },
       ]

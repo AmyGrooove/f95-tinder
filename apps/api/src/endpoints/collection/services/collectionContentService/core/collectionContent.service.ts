@@ -50,6 +50,7 @@ class CollectionContentService {
 
   async getItems(
     props: IGetItemCollectionsRequestProps,
+    responseLanguage = ELanguage.RUSSIAN,
   ): Promise<ItemCollectionsResponseDto> {
     const { accessToken, id, query } = props
     const { cursor, types, sorting, mode = ECollectionMode.GROUPED } = query
@@ -97,8 +98,11 @@ class CollectionContentService {
       query.isMetadataIncluded === true
         ? {
             metadata: {
-              label: mapLanguageText(collection.title),
-              description: mapLanguageText(collection.description),
+              label: mapLanguageText(collection.title, responseLanguage) ?? "",
+              description: mapLanguageText(
+                collection.description,
+                responseLanguage,
+              ),
             },
           }
         : {}
@@ -144,7 +148,9 @@ class CollectionContentService {
       return {
         ...response,
         blocks: [],
-        items: page.map((row) => this.mapItem(row, siteRatingAverage)),
+        items: page.map((row) =>
+          this.mapItem(row, siteRatingAverage, responseLanguage),
+        ),
       }
     }
 
@@ -158,6 +164,7 @@ class CollectionContentService {
             after?.groupOrder ?? sortedPosition?.groupOrder ?? -1,
             isNil(nextCursor),
             siteRatingAverage,
+            responseLanguage,
           )
 
     return { ...response, blocks }
@@ -169,12 +176,13 @@ class CollectionContentService {
     previousGroupOrder: number,
     isLastPage: boolean,
     siteRatingAverage: number | null,
+    responseLanguage: ELanguage,
   ): ItemCollectionsResponseDto["blocks"] {
     const itemsByGroup = new Map<string, CollectionGroupItemResponseDto[]>()
     for (const row of page) {
       const groupId = row.groupId.toHexString()
       const group = itemsByGroup.get(groupId) ?? []
-      group.push(this.mapItem(row, siteRatingAverage))
+      group.push(this.mapItem(row, siteRatingAverage, responseLanguage))
       itemsByGroup.set(groupId, group)
     }
 
@@ -186,7 +194,7 @@ class CollectionContentService {
         if (groupOrder >= previousGroupOrder) {
           pendingText.push({
             type: block.type,
-            content: mapLanguageText(block.content),
+            content: mapLanguageText(block.content, responseLanguage) ?? "",
           })
         }
         continue
@@ -201,12 +209,8 @@ class CollectionContentService {
       blocks.push(...pendingText, {
         blockId: block.id.toHexString(),
         type: block.type,
-        title: isNil(block.title)
-          ? null
-          : { ru: block.title.ru, en: block.title.en },
-        description: isNil(block.description)
-          ? null
-          : { ru: block.description.ru, en: block.description.en },
+        title: mapLanguageText(block.title, responseLanguage),
+        description: mapLanguageText(block.description, responseLanguage),
         items: group,
       })
       pendingText = []
@@ -289,6 +293,7 @@ class CollectionContentService {
   private mapItem(
     card: IItemCollectionCard,
     siteRatingAverage: number | null,
+    responseLanguage: ELanguage,
   ): CollectionGroupItemResponseDto {
     const { viewerItem } = card
     const posters = (card.item.media ?? []).filter(
@@ -298,10 +303,7 @@ class CollectionContentService {
     return {
       itemId: card.item._id.toHexString(),
       type: card.item.type,
-      title: {
-        [ELanguage.RUSSIAN]: card.item.title[ELanguage.RUSSIAN],
-        [ELanguage.ENGLISH]: card.item.title[ELanguage.ENGLISH],
-      },
+      title: mapLanguageText(card.item.title, responseLanguage) ?? "",
       posterUrl: mapMediaSources(posters, this.storageService)[0]?.src ?? null,
       note: card.note,
       ratingAverage: calculateItemRatingScore({

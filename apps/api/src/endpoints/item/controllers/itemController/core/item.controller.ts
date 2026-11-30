@@ -1,5 +1,18 @@
-import { Controller, Cookies, Get, Header, Param } from "@nestjs/common"
-import { ApiCookieAuth, ApiParam, ApiSecurity } from "@nestjs/swagger"
+import { resolveResponseLanguage } from "@endpoints/shared/functions/resolveResponseLanguage"
+import {
+  Controller,
+  Cookies,
+  Get,
+  Header,
+  Param,
+  Headers,
+} from "@nestjs/common"
+import {
+  ApiCookieAuth,
+  ApiParam,
+  ApiSecurity,
+  ApiHeader,
+} from "@nestjs/swagger"
 import { Types } from "mongoose"
 
 import {
@@ -22,25 +35,25 @@ const ITEM_EXAMPLE_FIELDS = {
     screenshotUrls: ["https://cdn.example.com/screenshots/orbit.webp"],
     trailerUrls: ["https://cdn.example.com/trailers/orbit.mp4"],
   },
-  description: { ru: "Истории о космосе", en: "Stories about space" },
+  description: "Истории о космосе",
   tags: [
     {
       tagId: "000000000000000000000007",
       key: "scienceFiction",
       group: "genre",
-      name: { ru: "Научная фантастика", en: "Science fiction" },
+      name: "Научная фантастика",
     },
   ],
   relations: [
     {
       itemId: "000000000000000000000003",
       type: "movie",
-      title: { ru: "Орбита 2", en: "Orbit 2" },
+      title: "Орбита 2",
       posterUrl: null,
       role: {
         roleId: "000000000000000000000004",
         key: "sequel",
-        name: { ru: "Продолжение", en: "Sequel" },
+        name: "Продолжение",
       },
     },
   ],
@@ -63,7 +76,7 @@ const ITEM_EXAMPLE_FIELDS = {
 const ITEM_MOVIE_EXAMPLE = {
   ...ITEM_EXAMPLE_FIELDS,
   type: "movie",
-  title: { ru: "Орбита", en: "Orbit" },
+  title: "Орбита",
   details: { movie: { duration: 104 }, series: null, game: null },
   aliases: ["Project Orbit"],
 }
@@ -126,7 +139,7 @@ class ItemController {
           value: {
             ...ITEM_EXAMPLE_FIELDS,
             type: "series",
-            title: { ru: "Орбита: сезон 1", en: "Orbit: Season 1" },
+            title: "Орбита: сезон 1",
             details: {
               movie: null,
               series: {
@@ -147,7 +160,7 @@ class ItemController {
           value: {
             ...ITEM_EXAMPLE_FIELDS,
             type: "game",
-            title: { ru: "Орбита: экспедиция", en: "Orbit: Expedition" },
+            title: "Орбита: экспедиция",
             media: { posterUrls: [], screenshotUrls: [], trailerUrls: [] },
             details: {
               movie: null,
@@ -170,11 +183,21 @@ class ItemController {
       { status: 500, description: item.internalError },
     ],
   })
+  @ApiHeader({
+    name: "Accept-Language",
+    required: false,
+    description: SWAGGER_DICTIONARY.common.responseLanguage,
+  })
   getById(
     @Param("itemId", MongoObjectIdHandler) itemId: Types.ObjectId,
     @Cookies("__Host-accessToken") accessToken?: unknown,
+    @Headers("accept-language") acceptLanguage?: string,
   ) {
-    return this.itemService.getById(itemId, accessToken)
+    return this.itemService.getById(
+      itemId,
+      accessToken,
+      resolveResponseLanguage(acceptLanguage),
+    )
   }
 }
 

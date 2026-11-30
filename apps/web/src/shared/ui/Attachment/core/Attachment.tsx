@@ -10,6 +10,7 @@ const Attachment = (props: IAttachmentProps) => {
   const {
     alt,
     className,
+    fallbackIcon,
     handleImageLoadingStatusChange,
     isError,
     isLoaded,
@@ -32,9 +33,9 @@ const Attachment = (props: IAttachmentProps) => {
         keepMounted
         loading="lazy"
         onLoadingStatusChange={handleImageLoadingStatusChange}
-        src={src}
+        src={src ?? ''}
       />
-      {isError && <Icon className={st.errorIcon} name="imageOff" />}
+      {isError && <Icon className={st.errorIcon} name={fallbackIcon} />}
     </Avatar.Root>
   )
 }

@@ -1,3 +1,4 @@
+import { resolveResponseLanguage } from "@endpoints/shared/functions/resolveResponseLanguage"
 import {
   Body,
   Controller,
@@ -6,8 +7,9 @@ import {
   HttpCode,
   QueryMethod,
   UseInterceptors,
+  Headers,
 } from "@nestjs/common"
-import { ApiBody, ApiConsumes, ApiCookieAuth } from "@nestjs/swagger"
+import { ApiBody, ApiConsumes, ApiCookieAuth, ApiHeader } from "@nestjs/swagger"
 
 import {
   RecommendationsBodyDto,
@@ -84,7 +86,7 @@ class RecommendationsController {
               {
                 itemId: "507f1f77bcf86cd799439011",
                 type: "movie",
-                title: { ru: "Орбита", en: "Orbit" },
+                title: "Орбита",
                 posterUrl: null,
                 ratingAverage: 8.4,
                 viewer: { status: "completed", rating: 8 },
@@ -116,11 +118,21 @@ class RecommendationsController {
       { status: 500, description: recommendations.internalError },
     ],
   })
+  @ApiHeader({
+    name: "Accept-Language",
+    required: false,
+    description: SWAGGER_DICTIONARY.common.responseLanguage,
+  })
   readPage(
     @Cookies("__Host-accessToken") accessToken: unknown,
     @Body() body: RecommendationsBodyDto,
+    @Headers("accept-language") acceptLanguage?: string,
   ) {
-    return this.recommendationsHttpService.readPage(accessToken, body)
+    return this.recommendationsHttpService.readPage(
+      accessToken,
+      body,
+      resolveResponseLanguage(acceptLanguage),
+    )
   }
 }
 

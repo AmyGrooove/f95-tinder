@@ -13,6 +13,8 @@ Reuse [fetchData](../src/shared/functions/api/fetchData/index.ts) for API reques
 
 [ENV](../src/shared/static/ENV.ts) reads `API_URL` for server requests and `NEXT_PUBLIC_API_URL` for browser requests. Set `NEXT_PUBLIC_API_URL` before building the web app so Next.js can inline the browser-reachable URL. When the API uses a different origin, configure API `CORS_ORIGINS` with the web app's origin for cross-origin requests and the CSRF check on writes.
 
+Public catalogue reads return localized strings using the request's `Accept-Language`. Use `getCollectionForEditor` or `useGetCollectionForEditor` to read both translations with a verified author session. The editor query key extends the public detail key so collection invalidations cover both views.
+
 ## Error contract
 
 Non-OK HTTP responses throw [ApiError](../src/shared/static/ApiError/index.ts), whose [class](../src/shared/static/ApiError/core/ApiError.ts) retains `code`, `details`, `status` and Error's `message`.

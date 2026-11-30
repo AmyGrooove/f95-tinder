@@ -27,8 +27,7 @@
   outline-offset: 2px;
   background-color: transparent;
   color: var(--color-light-lightest);
-  font-weight: 700;
-  @include text-style(16);
+  @include text-style(16, 700);
   @include interactive;
 }
 

@@ -1,6 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger"
 
-import { LanguageTextResponseDto } from "@entities/shared/dto/response/languageText.response"
 import { ETagGroup } from "@entities/tag/schemas/ETagGroup"
 
 class TagResponseDto {
@@ -13,8 +12,8 @@ class TagResponseDto {
   @ApiProperty({ enum: ETagGroup, nullable: true })
   group: ETagGroup | null
 
-  @ApiProperty({ type: LanguageTextResponseDto })
-  name: LanguageTextResponseDto
+  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
+  name: string | null
 }
 
 class TagsResponseDto {

@@ -7,19 +7,19 @@ $font-weight-variants: 400, 700;
   margin: 0;
   color: inherit;
 
-  &_fontSize {
-    @each $variant in $font-size-variants {
-      &_#{$variant} {
-        @include text-style($variant);
-      }
+  :where(&) {
+    @include text-style(16);
+  }
+
+  @each $variant in $font-size-variants {
+    &_fontSize_#{$variant} {
+      @include text-style($variant, $weight: null);
     }
   }
 
-  &_weight {
-    @each $variant in $font-weight-variants {
-      &_#{$variant} {
-        font-weight: $variant;
-      }
+  @each $variant in $font-weight-variants {
+    &_weight_#{$variant} {
+      font-weight: $variant;
     }
   }
 

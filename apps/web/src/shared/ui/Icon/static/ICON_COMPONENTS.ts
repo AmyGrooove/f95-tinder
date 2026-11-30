@@ -13,13 +13,17 @@ import {
   ExternalLink,
   Eye,
   Filter,
+  History,
+  House,
   Info,
   Loader,
   Plus,
   Search,
+  Star,
   X,
   Image,
   ImageOff,
+  User,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { LoadingIcon } from '../icons/LoadingIcon'
@@ -39,6 +43,8 @@ const ICON_COMPONENTS = {
   externalLink: ExternalLink,
   eye: Eye,
   filter: Filter,
+  history: History,
+  home: House,
   image: Image,
   imageOff: ImageOff,
   info: Info,
@@ -46,7 +52,9 @@ const ICON_COMPONENTS = {
   loading: LoadingIcon,
   plus: Plus,
   search: Search,
+  star: Star,
   x: X,
+  user: User,
 } as const satisfies Record<string, LucideIcon | typeof LoadingIcon>
 
 export { ICON_COMPONENTS }

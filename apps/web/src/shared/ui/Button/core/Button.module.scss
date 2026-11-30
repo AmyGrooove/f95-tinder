@@ -42,7 +42,7 @@ $size-variants: (
         padding: map.get($variantValues, padding);
         border-radius: map.get($variantValues, borderRadius);
 
-        @include text-style(map.get($variantValues, textStyle));
+        @include text-style(map.get($variantValues, textStyle), $weight: null);
 
         &.root_iconOnly {
           width: map.get($variantValues, height);

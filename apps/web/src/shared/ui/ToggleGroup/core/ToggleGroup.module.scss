@@ -24,9 +24,8 @@
   border-radius: var(--border-radius-12);
   background-color: var(--color-dark-deep);
   color: var(--color-light-lightest);
-  font-weight: 700;
   @include interactive((background-color, border-color));
-  @include text-style(16);
+  @include text-style(16, 700);
 
   &[data-pressed] {
     background-color: var(--color-accent-deep);

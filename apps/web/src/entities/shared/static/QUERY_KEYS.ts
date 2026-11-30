@@ -17,6 +17,8 @@ const QUERY_KEYS = {
     all: ['collection'],
     detail: (collectionId: string) =>
       ['collection', 'detail', collectionId.toLowerCase()] as const,
+    editorDetail: (collectionId: string) =>
+      ['collection', 'detail', collectionId.toLowerCase(), 'editor'] as const,
     items: (collectionId: string, ...page: [body?: ICollectionItemsBody]) =>
       ['collection', 'items', collectionId.toLowerCase(), ...page] as const,
   },

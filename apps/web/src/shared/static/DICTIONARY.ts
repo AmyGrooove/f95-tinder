@@ -1,5 +1,6 @@
 const DICTIONARY = {
   common: {
+    close: 'Закрыть',
     dateNotSpecified: 'Не указана',
   },
   pages: {

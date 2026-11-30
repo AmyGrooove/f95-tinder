@@ -8,16 +8,24 @@ import { isNil } from '@shared/functions/checks/isNil'
 import { isObject } from '@shared/functions/checks/isObject'
 
 import { COLLECTION_VERSION_HEADER } from '../static/COLLECTION_VERSION_HEADER'
-import type { ICollectionResponse } from '../types/ICollectionResponse'
+import type {
+  ICollectionResponse,
+  TCollectionEditorResponse,
+} from '../types/ICollectionResponse'
 
-const getCollection = async (collectionId: string, signal?: AbortSignal) => {
+const readCollection = async <TResponse extends { version: number }>(
+  collectionId: string,
+  signal?: AbortSignal,
+  view?: 'editor',
+) => {
   if (!isMongoObjectId(collectionId)) {
     throw new Error(DICTIONARY.apiErrors.invalidCollectionId)
   }
 
-  const collection = await fetchData<ICollectionResponse>({
+  const collection = await fetchData<TResponse>({
     credentials: 'include',
     path: `/collections/${collectionId}`,
+    query: { view },
     signal,
     readResponse: async (response) => {
       const { headers } = response
@@ -33,16 +41,13 @@ const getCollection = async (collectionId: string, signal?: AbortSignal) => {
         throw new Error(DICTIONARY.apiErrors.invalidCollectionVersion)
       }
 
-      const body = (await response.json()) as Omit<
-        ICollectionResponse,
-        'version'
-      >
+      const body = (await response.json()) as Omit<TResponse, 'version'>
 
       if (!isObject(body)) {
         throw new Error(DICTIONARY.apiErrors.invalidCollectionResponse)
       }
 
-      return { ...body, version }
+      return { ...body, version } as TResponse
     },
   })
 
@@ -52,6 +57,12 @@ const getCollection = async (collectionId: string, signal?: AbortSignal) => {
 
   return collection
 }
+
+const getCollection = (collectionId: string, signal?: AbortSignal) =>
+  readCollection<ICollectionResponse>(collectionId, signal)
+
+const getCollectionForEditor = (collectionId: string, signal?: AbortSignal) =>
+  readCollection<TCollectionEditorResponse>(collectionId, signal, 'editor')
 
 const useGetCollection = (collectionId: string) => {
   return useQuery({
@@ -66,4 +77,22 @@ const useGetCollection = (collectionId: string) => {
   })
 }
 
-export { getCollection, useGetCollection }
+const useGetCollectionForEditor = (collectionId: string) => {
+  return useQuery({
+    gcTime: 0,
+    queryKey: QUERY_KEYS.collection.editorDetail(collectionId),
+    queryFn: (context) => {
+      const { signal } = context
+
+      return getCollectionForEditor(collectionId, signal)
+    },
+    staleTime: 0,
+  })
+}
+
+export {
+  getCollection,
+  getCollectionForEditor,
+  useGetCollection,
+  useGetCollectionForEditor,
+}

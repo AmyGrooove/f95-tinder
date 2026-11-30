@@ -5,12 +5,11 @@ import {
   getSchemaPath,
   PickType,
 } from "@nestjs/swagger"
-import { LanguageTextResponseDto } from "@entities/shared/dto/response/languageText.response"
 import { EUserItemStatus } from "@entities/userItem/schemas/EUserItemStatus"
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 import {
-  GroupBlockResponseDto,
-  TextBlockResponseDto,
+  LocalizedCollectionGroupBlockResponseDto,
+  LocalizedCollectionTextBlockResponseDto,
 } from "@endpoints/collection/services/collectionService"
 import { ItemCollectionResponseDto } from "./itemCollection.response"
 
@@ -27,10 +26,13 @@ class CollectionItemViewerResponseDto {
 @ApiExtraModels(CollectionItemViewerResponseDto)
 class CollectionGroupItemResponseDto extends PickType(
   ItemCollectionResponseDto,
-  ["type", "title"] as const,
+  ["type"] as const,
 ) {
   @ApiProperty({ type: String })
   itemId: string
+
+  @ApiProperty({ type: String })
+  title: string
 
   @ApiProperty({
     type: String,
@@ -60,18 +62,17 @@ class CollectionGroupItemResponseDto extends PickType(
 }
 
 class CollectionItemsMetadataResponseDto {
-  @ApiProperty({ type: LanguageTextResponseDto })
-  label: LanguageTextResponseDto
+  @ApiProperty({ type: String })
+  label: string
 
-  @ApiProperty({ type: LanguageTextResponseDto })
-  description: LanguageTextResponseDto
+  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
+  description: string | null
 }
 
-class CollectionItemsGroupResponseDto extends PickType(GroupBlockResponseDto, [
-  "type",
-  "title",
-  "description",
-] as const) {
+class CollectionItemsGroupResponseDto extends PickType(
+  LocalizedCollectionGroupBlockResponseDto,
+  ["type", "title", "description"] as const,
+) {
   @ApiProperty({ type: String })
   blockId: string
 
@@ -79,10 +80,10 @@ class CollectionItemsGroupResponseDto extends PickType(GroupBlockResponseDto, [
   items: CollectionGroupItemResponseDto[]
 }
 
-class CollectionItemsTextResponseDto extends PickType(TextBlockResponseDto, [
-  "type",
-  "content",
-] as const) {}
+class CollectionItemsTextResponseDto extends PickType(
+  LocalizedCollectionTextBlockResponseDto,
+  ["type", "content"] as const,
+) {}
 
 @ApiExtraModels(CollectionItemsGroupResponseDto, CollectionItemsTextResponseDto)
 class ItemCollectionsResponseDto {

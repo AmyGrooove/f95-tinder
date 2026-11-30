@@ -1,3 +1,4 @@
+import { mapLanguageText } from "@endpoints/shared/functions/mapLanguageText"
 import {
   BadRequestException,
   HttpException,
@@ -74,6 +75,7 @@ class SiteSearchService {
   async search(
     body: SearchBodyDto,
     accessToken?: unknown,
+    responseLanguage = ELanguage.RUSSIAN,
   ): Promise<SearchResponseDto> {
     const limit = 10
     const selected = this.selectGroups(body)
@@ -181,7 +183,7 @@ class SiteSearchService {
                 ],
               },
           isCandidatePage: isItemCandidatePage,
-          load: (ids) => this.loadItems(ids),
+          load: (ids) => this.loadItems(ids, responseLanguage),
         }),
         this.readGroupPage({
           body,
@@ -190,7 +192,7 @@ class SiteSearchService {
           offset: offsets.get(ESearchGroup.COLLECTIONS),
           props: options.collections,
           isCandidatePage: false,
-          load: (ids) => this.loadCollections(ids),
+          load: (ids) => this.loadCollections(ids, responseLanguage),
         }),
         this.readGroupPage({
           body,
@@ -508,7 +510,7 @@ class SiteSearchService {
     return ranked.slice(offset)
   }
 
-  private async loadItems(ids: string[]) {
+  private async loadItems(ids: string[], responseLanguage: ELanguage) {
     if (ids.length === 0) {
       return []
     }
@@ -520,10 +522,7 @@ class SiteSearchService {
     return items.map((item) => ({
       id: String(item._id),
       type: item.type,
-      title: {
-        [ELanguage.RUSSIAN]: item.title[ELanguage.RUSSIAN],
-        [ELanguage.ENGLISH]: item.title[ELanguage.ENGLISH],
-      },
+      title: mapLanguageText(item.title, responseLanguage) ?? "",
       posterUrl:
         mapMediaSources(item.media, this.storageService)[0]?.src ?? null,
     }))
@@ -574,7 +573,7 @@ class SiteSearchService {
     })
   }
 
-  private async loadCollections(ids: string[]) {
+  private async loadCollections(ids: string[], responseLanguage: ELanguage) {
     if (ids.length === 0) {
       return []
     }
@@ -592,10 +591,7 @@ class SiteSearchService {
       id: String(collection._id),
       authorId: collection.author,
       type: collection.type,
-      title: {
-        [ELanguage.RUSSIAN]: collection.title[ELanguage.RUSSIAN],
-        [ELanguage.ENGLISH]: collection.title[ELanguage.ENGLISH],
-      },
+      title: mapLanguageText(collection.title, responseLanguage) ?? "",
       posterUrl:
         mapMediaSources(
           (collection.media ?? []).filter(

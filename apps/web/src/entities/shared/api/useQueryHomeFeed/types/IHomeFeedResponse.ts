@@ -7,10 +7,7 @@ interface IHomeFeedFactAuthor {
 interface IHomeFeedFact {
   type: 'fact'
   factId: string
-  text: {
-    ru: string | null
-    en: string | null
-  }
+  text: string
   author: IHomeFeedFactAuthor | null
 }
 

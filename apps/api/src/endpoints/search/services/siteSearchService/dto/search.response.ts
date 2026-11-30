@@ -7,7 +7,6 @@ import {
 
 import { EItemType } from "@entities/item/schemas/EItemType"
 import { ECollectionType } from "@entities/collection/schemas/ECollectionType"
-import { LanguageTextResponseDto } from "@entities/shared/dto/response/languageText.response"
 import { EUserItemStatus } from "@entities/userItem/schemas/EUserItemStatus"
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 
@@ -29,8 +28,8 @@ class SearchItemResponseDto {
   @ApiProperty({ enum: EItemType })
   type: EItemType
 
-  @ApiProperty({ type: LanguageTextResponseDto })
-  title: LanguageTextResponseDto
+  @ApiProperty({ type: String })
+  title: string
 
   @ApiProperty({
     type: String,
@@ -101,8 +100,8 @@ class SearchCollectionResponseDto {
   @ApiProperty({ enum: ECollectionType })
   type: ECollectionType
 
-  @ApiProperty({ type: LanguageTextResponseDto })
-  title: LanguageTextResponseDto
+  @ApiProperty({ type: String })
+  title: string
 
   @ApiProperty({
     type: String,

@@ -1,3 +1,4 @@
+import { ELanguage } from "@entities/shared/schemas/ELanguage"
 import { Injectable, NotFoundException } from "@nestjs/common"
 import { Types } from "mongoose"
 
@@ -43,10 +44,10 @@ class ProfileHistoryService {
     private readonly collectionRepository: CollectionRepository,
   ) {}
 
-  async readPage({
-    profileUserId,
-    body: { cursor },
-  }: IReadProfileHistoryProps): Promise<ProfileHistoryResponseDto> {
+  async readPage(
+    { profileUserId, body: { cursor } }: IReadProfileHistoryProps,
+    responseLanguage = ELanguage.RUSSIAN,
+  ): Promise<ProfileHistoryResponseDto> {
     const limit = PROFILE_HISTORY_PAGE_SIZE
     const profileId = profileUserId.toHexString()
     const profile = await this.userRepository.read.findById(profileId, {
@@ -85,8 +86,8 @@ class ProfileHistoryService {
           ])
         : [],
     ])
-    const itemsById = this.mapCards(itemCards)
-    const collectionsById = this.mapCards(collectionCards)
+    const itemsById = this.mapCards(itemCards, responseLanguage)
+    const collectionsById = this.mapCards(collectionCards, responseLanguage)
 
     return {
       items: page.map(({ createdAt, type, payload }) => {
@@ -187,6 +188,7 @@ class ProfileHistoryService {
 
   private mapCards(
     cards: readonly Pick<Collection, "_id" | "title" | "media">[],
+    responseLanguage: ELanguage,
   ) {
     return new Map(
       cards.map(({ _id, title, media }) => {
@@ -198,7 +200,7 @@ class ProfileHistoryService {
         return [
           _id.toHexString(),
           {
-            title: mapLanguageText(title),
+            title: mapLanguageText(title, responseLanguage),
             posterUrl: poster?.src ?? null,
           },
         ]

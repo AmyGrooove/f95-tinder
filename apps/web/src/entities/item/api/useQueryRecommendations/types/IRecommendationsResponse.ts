@@ -9,10 +9,7 @@ interface IRecommendationViewer {
 interface IRecommendationCard {
   itemId: string
   type: TItemType
-  title: {
-    ru: string | null
-    en: string | null
-  }
+  title: string
   posterUrl: string | null
   ratingAverage: number | null
   viewer: IRecommendationViewer

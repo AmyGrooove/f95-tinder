@@ -1,3 +1,4 @@
+import { resolveResponseLanguage } from "@endpoints/shared/functions/resolveResponseLanguage"
 import {
   Body,
   Controller,
@@ -6,12 +7,14 @@ import {
   HttpCode,
   QueryMethod,
   UseInterceptors,
+  Headers,
 } from "@nestjs/common"
 import {
   ApiBody,
   ApiConsumes,
   ApiCookieAuth,
   ApiSecurity,
+  ApiHeader,
 } from "@nestjs/swagger"
 
 import {
@@ -33,7 +36,7 @@ const DAILY_FEED_EXAMPLE = {
     {
       type: "fact",
       factId: "507f1f77bcf86cd799439011",
-      text: { ru: "У фильма есть два монтажа", en: null },
+      text: "У фильма есть два монтажа",
       author: {
         userId: "507f1f77bcf86cd799439013",
         displayName: "Киноклуб",
@@ -105,11 +108,21 @@ class HomeController {
       { status: 500, description: SWAGGER_DICTIONARY.home.feedInternalError },
     ],
   })
+  @ApiHeader({
+    name: "Accept-Language",
+    required: false,
+    description: SWAGGER_DICTIONARY.common.responseLanguage,
+  })
   getFeed(
     @Cookies("__Host-accessToken") accessToken: unknown,
     @Body() body: HomeFeedBodyDto,
+    @Headers("accept-language") acceptLanguage?: string,
   ) {
-    return this.homeFeedService.getFeed(accessToken, body)
+    return this.homeFeedService.getFeed(
+      accessToken,
+      body,
+      resolveResponseLanguage(acceptLanguage),
+    )
   }
 }
 

@@ -1,3 +1,4 @@
+import { resolveResponseLanguage } from "@endpoints/shared/functions/resolveResponseLanguage"
 import {
   Body,
   Controller,
@@ -6,8 +7,9 @@ import {
   HttpCode,
   QueryMethod,
   UseInterceptors,
+  Headers,
 } from "@nestjs/common"
-import { ApiConsumes, ApiBody, ApiOperation } from "@nestjs/swagger"
+import { ApiConsumes, ApiBody, ApiOperation, ApiHeader } from "@nestjs/swagger"
 
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 import { SWAGGER_REQUEST_ERRORS } from "@endpoints/shared/static/SWAGGER_REQUEST_ERRORS"
@@ -26,7 +28,7 @@ import { SearchBodyInterceptor } from "@endpoints/search/services/searchBodyInte
 const SEARCH_ITEM_EXAMPLE = {
   itemId: "655f2ab09e1c427b40f604a1",
   type: "movie",
-  title: { ru: "Космос", en: null },
+  title: "Космос",
   posterUrl: "https://media.example.com/items/cosmos.webp",
   ratingAverage: 8.5,
 }
@@ -35,7 +37,7 @@ const SEARCH_PAGE_EXAMPLE = {
     {
       collectionId: "655f2ab09e1c427b40f604a2",
       type: "custom",
-      title: { ru: "Фильмы о космосе", en: null },
+      title: "Фильмы о космосе",
       posterUrl: null,
       author: {
         userId: "655f2ab09e1c427b40f604a3",
@@ -168,11 +170,21 @@ class SearchController {
     ],
   })
   @ApiOperation({ security: [{}, { accessCookie: [] }] })
+  @ApiHeader({
+    name: "Accept-Language",
+    required: false,
+    description: SWAGGER_DICTIONARY.common.responseLanguage,
+  })
   search(
     @Body() body: SearchBodyDto,
     @Cookies("__Host-accessToken") accessToken: unknown,
+    @Headers("accept-language") acceptLanguage?: string,
   ) {
-    return this.siteSearchService.search(body, accessToken)
+    return this.siteSearchService.search(
+      body,
+      accessToken,
+      resolveResponseLanguage(acceptLanguage),
+    )
   }
 }
 

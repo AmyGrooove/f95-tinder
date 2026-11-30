@@ -1,3 +1,4 @@
+import { mapLanguageText } from "@endpoints/shared/functions/mapLanguageText"
 import { ELanguage } from "@entities/shared/schemas/ELanguage"
 import {
   BadRequestException,
@@ -37,7 +38,10 @@ import { StorageService } from "@infrastructure/storage/services/storageService"
 import { isNil } from "@shared/functions/checks/isNil"
 import { isUndefined } from "@shared/functions/checks/isUndefined"
 
-import type { CollectionResponseDto } from "../dto/collection.response"
+import type {
+  CollectionEditorResponseDto,
+  CollectionResponseDto,
+} from "../dto/collection.response"
 import type { CreateCollectionBodyDto } from "../dto/createCollection.body"
 import type { CreateBlockBodyDto } from "../dto/createBlock.body"
 import type { UpdateCollectionBodyDto } from "../dto/updateCollection.body"
@@ -153,13 +157,22 @@ class CollectionService {
     return { collectionId: collection._id.toHexString() }
   }
 
-  async getById(id: Types.ObjectId, accessToken?: unknown) {
-    const userId = isUndefined(accessToken)
-      ? undefined
-      : await this.collectionAuthService.authenticate(accessToken)
+  async getById(
+    id: Types.ObjectId,
+    accessToken?: unknown,
+    responseLanguage = ELanguage.RUSSIAN,
+    isEditorView = false,
+  ) {
+    const userId =
+      !isEditorView && isUndefined(accessToken)
+        ? undefined
+        : await this.collectionAuthService.authenticate(accessToken)
     const collection = await this.collectionRepository.findNotDeletedById(id)
 
-    if (isNil(collection)) {
+    if (
+      isNil(collection) ||
+      (isEditorView && (isNil(userId) || !collection.author?.equals(userId)))
+    ) {
       throw new NotFoundException(DICTIONARY.collection.notFound)
     }
 
@@ -183,7 +196,7 @@ class CollectionService {
       isUndefined(userId) ? undefined : this.readViewer(userId, id, groupIds),
     ])
 
-    const body = this.mapResponse(
+    const editorBody = this.mapResponse(
       collection,
       isNil(user)
         ? null
@@ -203,6 +216,10 @@ class CollectionService {
         }),
       },
     )
+
+    const body = isEditorView
+      ? editorBody
+      : this.localizeResponse(editorBody, responseLanguage)
 
     return {
       body: isUndefined(viewer) ? body : { ...body, viewer },
@@ -836,11 +853,38 @@ class CollectionService {
     }
   }
 
+  private localizeResponse(
+    body: CollectionEditorResponseDto,
+    responseLanguage: ELanguage,
+  ): CollectionResponseDto {
+    const { title, description, blocks, ...fields } = body
+
+    return {
+      ...fields,
+      title: mapLanguageText(title, responseLanguage) ?? "",
+      description: mapLanguageText(description, responseLanguage),
+      blocks: blocks.map((block) => {
+        if (block.type === ECollectionBlockType.TEXT) {
+          return {
+            ...block,
+            content: mapLanguageText(block.content, responseLanguage) ?? "",
+          }
+        }
+
+        return {
+          ...block,
+          title: mapLanguageText(block.title, responseLanguage),
+          description: mapLanguageText(block.description, responseLanguage),
+        }
+      }),
+    }
+  }
+
   private mapResponse(
     collection: HydratedDocument<Collection>,
     author: CollectionResponseDto["author"],
     summary: CollectionResponseDto["summary"],
-  ): CollectionResponseDto {
+  ): CollectionEditorResponseDto {
     const [poster] = mapMediaSources(
       collection.media.filter((entry) => entry.type === EMediaType.POSTER),
       this.storageService,
@@ -868,7 +912,7 @@ class CollectionService {
 
   private mapBlock(
     block: CollectionBlock,
-  ): CollectionResponseDto["blocks"][number] {
+  ): CollectionEditorResponseDto["blocks"][number] {
     const blockId = block.id.toHexString()
 
     if (block.type === ECollectionBlockType.GROUP) {

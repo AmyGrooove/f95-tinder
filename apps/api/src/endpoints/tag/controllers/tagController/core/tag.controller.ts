@@ -1,3 +1,4 @@
+import { resolveResponseLanguage } from "@endpoints/shared/functions/resolveResponseLanguage"
 import {
   Body,
   Controller,
@@ -5,8 +6,9 @@ import {
   HttpCode,
   QueryMethod,
   UseInterceptors,
+  Headers,
 } from "@nestjs/common"
-import { ApiConsumes, ApiBody } from "@nestjs/swagger"
+import { ApiConsumes, ApiBody, ApiHeader } from "@nestjs/swagger"
 
 import { SearchBodyInterceptor } from "@endpoints/search/services/searchBodyInterceptor"
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
@@ -67,7 +69,7 @@ class TagController {
                 tagId: "655f2ab09e1c427b40f604a2",
                 key: "spaceOpera",
                 group: "genre",
-                name: { ru: "Космическая опера", en: "Space opera" },
+                name: "Космическая опера",
               },
             ],
             nextCursor: null,
@@ -84,8 +86,19 @@ class TagController {
       { status: 503, description: SWAGGER_DICTIONARY.tag.unavailable },
     ],
   })
-  search(@Body() body: TagsBodyDto) {
-    return this.tagSearchService.search(body)
+  @ApiHeader({
+    name: "Accept-Language",
+    required: false,
+    description: SWAGGER_DICTIONARY.common.responseLanguage,
+  })
+  search(
+    @Body() body: TagsBodyDto,
+    @Headers("accept-language") acceptLanguage?: string,
+  ) {
+    return this.tagSearchService.search(
+      body,
+      resolveResponseLanguage(acceptLanguage),
+    )
   }
 }
 

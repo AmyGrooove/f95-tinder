@@ -1,3 +1,4 @@
+import { resolveResponseLanguage } from "@endpoints/shared/functions/resolveResponseLanguage"
 import {
   Body,
   Controller,
@@ -7,6 +8,7 @@ import {
   Param,
   QueryMethod,
   UseInterceptors,
+  Headers,
 } from "@nestjs/common"
 import {
   ApiConsumes,
@@ -14,6 +16,7 @@ import {
   ApiCookieAuth,
   ApiParam,
   ApiSecurity,
+  ApiHeader,
 } from "@nestjs/swagger"
 import { Types } from "mongoose"
 
@@ -36,7 +39,7 @@ const LIBRARY_ITEMS_EXAMPLE = [
   {
     itemId: "507f1f77bcf86cd799439012",
     type: "movie",
-    title: { ru: "Орбита", en: "Orbit" },
+    title: "Орбита",
     posterUrl: null,
     owner: {
       status: "completed",
@@ -51,7 +54,7 @@ const LIBRARY_ITEMS_EXAMPLE = [
   {
     itemId: "507f1f77bcf86cd799439014",
     type: "animeSeries",
-    title: { ru: "Орбита", en: "Orbit" },
+    title: "Орбита",
     posterUrl: null,
     owner: {
       status: "completed",
@@ -66,7 +69,7 @@ const LIBRARY_ITEMS_EXAMPLE = [
   {
     itemId: "000000000000000000000005",
     type: "game",
-    title: { ru: "Рубеж", en: "Frontier" },
+    title: "Рубеж",
     posterUrl: "https://cdn.example.com/posters/orbit.webp",
     owner: {
       status: "inProgress",
@@ -174,12 +177,21 @@ class UserReadController {
       },
     ],
   })
+  @ApiHeader({
+    name: "Accept-Language",
+    required: false,
+    description: SWAGGER_DICTIONARY.common.responseLanguage,
+  })
   readLibrary(
     @Param("userId", MongoObjectIdHandler) userId: Types.ObjectId,
     @Body() body: UserLibraryBodyDto,
     @Cookies("__Host-accessToken") accessToken: unknown,
+    @Headers("accept-language") acceptLanguage?: string,
   ) {
-    return this.userLibraryService.readPage({ id: userId, body, accessToken })
+    return this.userLibraryService.readPage(
+      { id: userId, body, accessToken },
+      resolveResponseLanguage(acceptLanguage),
+    )
   }
 }
 

@@ -7,14 +7,6 @@ import { REGEX } from "@shared/static/REGEX"
 import { HOME_FEED_BLOCK_ORDER } from "../static/HOME_FEED_BLOCK_ORDER"
 import { EHomeFeedBlockType } from "../types/EHomeFeedBlockType"
 
-class HomeFeedFactTextResponseDto {
-  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
-  ru: string | null
-
-  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
-  en: string | null
-}
-
 class HomeFeedFactAuthorResponseDto {
   @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
   userId: string
@@ -34,8 +26,8 @@ class HomeFeedFactResponseDto {
   @ApiProperty({ type: String, pattern: REGEX.MONGO_OBJECT_ID.source })
   factId: string
 
-  @ApiProperty({ type: HomeFeedFactTextResponseDto })
-  text: HomeFeedFactTextResponseDto
+  @ApiProperty({ type: String })
+  text: string
 
   @ApiProperty({
     oneOf: [

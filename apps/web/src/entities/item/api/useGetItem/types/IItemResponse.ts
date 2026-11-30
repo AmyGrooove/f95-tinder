@@ -3,11 +3,6 @@ import type { TTagGroup } from '@entities/tag/types/TTagGroup'
 import type { TAttemptUnit } from '@entities/userItem/types/TAttemptUnit'
 import type { TUserItemStatus } from '@entities/userItem/types/TUserItemStatus'
 
-interface IItemLanguageText {
-  ru: string | null
-  en: string | null
-}
-
 interface IItemMedia {
   posterUrls: string[]
   screenshotUrls: string[]
@@ -18,19 +13,19 @@ interface IItemTag {
   tagId: string
   key: string
   group: TTagGroup | null
-  name: IItemLanguageText
+  name: string | null
 }
 
 interface IItemRelationRole {
   roleId: string
   key: string
-  name: IItemLanguageText
+  name: string | null
 }
 
 interface IItemRelation {
   itemId: string
   type: TItemType
-  title: IItemLanguageText
+  title: string
   posterUrl: string | null
   role: IItemRelationRole
 }
@@ -93,9 +88,9 @@ interface IItemViewer {
 
 interface IItemResponse {
   type: TItemType
-  title: IItemLanguageText
+  title: string
   media: IItemMedia
-  description: IItemLanguageText
+  description: string | null
   aliases: string[]
   tags: IItemTag[]
   relations: IItemRelation[]

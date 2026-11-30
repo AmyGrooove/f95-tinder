@@ -1,4 +1,5 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
+import { DICTIONARY } from '@shared/static/DICTIONARY'
 import { Icon } from '@shared/ui/Icon'
 import { Text } from '@shared/ui/Text'
 import { useDialogDesktop } from './useDialogDesktop'
@@ -32,6 +33,9 @@ const DialogDesktop = (props: IDialogViewProps) => {
                 render={
                   <button className={st.closeButton}>
                     <Icon name="x" size={40} />
+                    <Text className={st.closeLabel} render={<span />}>
+                      {DICTIONARY.common.close}
+                    </Text>
                   </button>
                 }
               />

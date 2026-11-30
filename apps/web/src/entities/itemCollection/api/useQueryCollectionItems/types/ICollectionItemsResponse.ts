@@ -1,11 +1,6 @@
 import type { TItemType } from '@entities/item/types/TItemType'
 import type { TUserItemStatus } from '@entities/userItem/types/TUserItemStatus'
 
-interface ICollectionItemsText {
-  ru: string | null
-  en: string | null
-}
-
 interface ICollectionItemViewer {
   status: TUserItemStatus
   rating: number | null
@@ -14,7 +9,7 @@ interface ICollectionItemViewer {
 interface ICollectionItem {
   itemId: string
   type: TItemType
-  title: ICollectionItemsText
+  title: string
   posterUrl: string | null
   note: string | null
   ratingAverage: number | null
@@ -24,19 +19,19 @@ interface ICollectionItem {
 interface ICollectionItemsGroupBlock {
   type: 'group'
   blockId: string
-  title: ICollectionItemsText | null
-  description: ICollectionItemsText | null
+  title: string | null
+  description: string | null
   items: ICollectionItem[]
 }
 
 interface ICollectionItemsTextBlock {
   type: 'text'
-  content: ICollectionItemsText
+  content: string
 }
 
 interface ICollectionItemsMetadata {
-  label: ICollectionItemsText
-  description: ICollectionItemsText
+  label: string
+  description: string | null
 }
 
 interface ICollectionItemsResponse {

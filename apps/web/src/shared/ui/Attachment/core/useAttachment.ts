@@ -3,7 +3,7 @@ import type { ImageLoadingStatus } from '@base-ui/react/avatar'
 import type { IAttachmentProps } from '../types/IAttachmentProps'
 
 const useAttachment = (props: IAttachmentProps) => {
-  const { alt = '', className, ref, src } = props
+  const { alt = '', className, fallbackIcon = 'imageOff', ref, src } = props
 
   const [imageLoadingStatus, setImageLoadingStatus] =
     useState<ImageLoadingStatus>('idle')
@@ -20,6 +20,7 @@ const useAttachment = (props: IAttachmentProps) => {
   return {
     alt,
     className,
+    fallbackIcon,
     handleImageLoadingStatusChange,
     isError,
     isLoaded,

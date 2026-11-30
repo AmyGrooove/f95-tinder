@@ -1,4 +1,6 @@
-import { Controller, Get, Header, HttpCode } from "@nestjs/common"
+import { ApiHeader } from "@nestjs/swagger"
+import { resolveResponseLanguage } from "@endpoints/shared/functions/resolveResponseLanguage"
+import { Controller, Get, Header, HttpCode, Headers } from "@nestjs/common"
 
 import {
   ApiEndpoint,
@@ -35,7 +37,7 @@ class FactController {
           summary: "Пример ответа",
           value: {
             factId: "507f1f77bcf86cd799439011",
-            text: { ru: "Первый показ прошёл в Париже", en: null },
+            text: "Первый показ прошёл в Париже",
             author: {
               userId: "507f1f77bcf86cd799439012",
               username: "orbitfan",
@@ -66,8 +68,13 @@ class FactController {
       { status: 500, description: SWAGGER_DICTIONARY.fact.internalError },
     ],
   })
-  getRandom() {
-    return this.factService.getRandom()
+  @ApiHeader({
+    name: "Accept-Language",
+    required: false,
+    description: SWAGGER_DICTIONARY.common.responseLanguage,
+  })
+  getRandom(@Headers("accept-language") acceptLanguage?: string) {
+    return this.factService.getRandom(resolveResponseLanguage(acceptLanguage))
   }
 }
 

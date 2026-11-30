@@ -2,15 +2,7 @@ import { isNil } from '@shared/functions/checks/isNil'
 import type { ITextProps } from '../types/ITextProps'
 
 const useText = (props: ITextProps) => {
-  const {
-    children,
-    className,
-    fontSize = 16,
-    maxLines,
-    ref,
-    render,
-    weight = 400,
-  } = props
+  const { children, className, fontSize, maxLines, ref, render, weight } = props
 
   const isMaxLinesEnabled = !isNil(maxLines)
   const style = {

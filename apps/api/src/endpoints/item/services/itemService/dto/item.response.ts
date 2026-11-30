@@ -12,14 +12,6 @@ import { EItemType } from "@entities/item/schemas/EItemType"
 import { ETagGroup } from "@entities/tag/schemas/ETagGroup"
 import { REGEX } from "@shared/static/REGEX"
 
-class ItemLanguageTextResponseDto {
-  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
-  ru: string | null
-
-  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
-  en: string | null
-}
-
 class ItemMediaResponseDto {
   @ApiProperty({ type: [String] })
   posterUrls: string[]
@@ -35,8 +27,8 @@ class ItemTitleResponseDto {
   @ApiProperty({ enum: EItemType })
   type: EItemType
 
-  @ApiProperty({ type: ItemLanguageTextResponseDto })
-  title: ItemLanguageTextResponseDto
+  @ApiProperty({ type: String })
+  title: string
 }
 
 class ItemTagResponseDto {
@@ -54,8 +46,8 @@ class ItemTagResponseDto {
   })
   group: ETagGroup | null
 
-  @ApiProperty({ type: ItemLanguageTextResponseDto })
-  name: ItemLanguageTextResponseDto
+  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
+  name: string | null
 }
 
 class ItemRelationRoleResponseDto {
@@ -66,10 +58,10 @@ class ItemRelationRoleResponseDto {
   key: string
 
   @ApiProperty({
-    type: ItemLanguageTextResponseDto,
+    oneOf: [{ type: "string" }, { type: "null" }],
     description: SWAGGER_DICTIONARY.item.roleName,
   })
-  name: ItemLanguageTextResponseDto
+  name: string | null
 }
 
 class ItemRelationResponseDto extends ItemTitleResponseDto {
@@ -185,8 +177,8 @@ class ItemResponseDto extends ItemTitleResponseDto {
   @ApiProperty({ type: ItemMediaResponseDto })
   media: ItemMediaResponseDto
 
-  @ApiProperty({ type: ItemLanguageTextResponseDto })
-  description: ItemLanguageTextResponseDto
+  @ApiProperty({ oneOf: [{ type: "string" }, { type: "null" }] })
+  description: string | null
 
   @ApiProperty({ type: [String] })
   aliases: string[]

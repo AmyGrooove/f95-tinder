@@ -2,7 +2,6 @@ import { ApiExtraModels, ApiProperty, getSchemaPath } from "@nestjs/swagger"
 
 import { SWAGGER_DICTIONARY } from "@endpoints/shared/static/SWAGGER_DICTIONARY"
 import { EItemType } from "@entities/item/schemas/EItemType"
-import { LanguageTextResponseDto } from "@entities/shared/dto/response/languageText.response"
 import { UserItemProgressResponseDto } from "@entities/userItem/dto/response/userItemProgress.response"
 import { EUserItemStatus } from "@entities/userItem/schemas/EUserItemStatus"
 import type { TLibraryStatus } from "@entities/userItem/services/userItemRepository"
@@ -127,8 +126,8 @@ class UserLibraryItemResponseDto {
   @ApiProperty({ enum: EItemType })
   type: EItemType
 
-  @ApiProperty({ type: LanguageTextResponseDto })
-  title: LanguageTextResponseDto
+  @ApiProperty({ type: String })
+  title: string
 
   @ApiProperty({
     oneOf: [{ type: "string" }, { type: "null" }],

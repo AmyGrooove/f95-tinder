@@ -1,3 +1,4 @@
+import { Footer } from '@entities/shared/ui/Footer'
 import { AppProviders } from './AppProviders'
 import { GlassDistortionFilter } from './GlassDistortionFilter'
 
@@ -12,7 +13,10 @@ const RootLayout = (props: IRootLayoutProps) => {
     <html className={className} lang="ru">
       <body>
         <GlassDistortionFilter />
-        <AppProviders>{children}</AppProviders>
+        <AppProviders>
+          {children}
+          <Footer />
+        </AppProviders>
       </body>
     </html>
   )

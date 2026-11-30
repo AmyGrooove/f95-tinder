@@ -1,3 +1,4 @@
+import { ELanguage } from "@entities/shared/schemas/ELanguage"
 import { GoneException, Injectable } from "@nestjs/common"
 import { Types } from "mongoose"
 
@@ -23,6 +24,7 @@ class RecommendationsHttpService {
   async readPage(
     accessToken: unknown,
     body: RecommendationsBodyDto,
+    responseLanguage = ELanguage.RUSSIAN,
   ): Promise<RecommendationsResponseDto> {
     const { cursor, types, statuses, tags } = body
     const { allOf, anyOf, noneOf } = tags ?? {}
@@ -64,7 +66,7 @@ class RecommendationsHttpService {
           return {
             itemId: _id.toHexString(),
             type,
-            title: mapLanguageText(title),
+            title: mapLanguageText(title, responseLanguage) ?? "",
             posterUrl:
               mapMediaSources(media, this.storageService)[0]?.src ?? null,
             ratingAverage,

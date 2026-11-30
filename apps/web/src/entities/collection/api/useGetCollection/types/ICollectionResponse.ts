@@ -1,9 +1,5 @@
+import type { ILanguageText } from '@entities/shared/types/ILanguageText'
 import type { TCollectionType } from '@entities/collection/types/TCollectionType'
-
-interface ICollectionLanguageText {
-  ru: string | null
-  en: string | null
-}
 
 interface ICollectionAuthor {
   userId: string
@@ -12,17 +8,17 @@ interface ICollectionAuthor {
   displayName: string
 }
 
-interface ICollectionGroupBlock {
+interface ICollectionGroupBlock<TText> {
   blockId: string
   type: 'group'
-  title: ICollectionLanguageText | null
-  description: ICollectionLanguageText | null
+  title: TText | null
+  description: TText | null
 }
 
-interface ICollectionTextBlock {
+interface ICollectionTextBlock<TText> {
   blockId: string
   type: 'text'
-  content: ICollectionLanguageText
+  content: TText
 }
 
 interface ICollectionSummary {
@@ -40,14 +36,14 @@ interface ICollectionViewer {
   progress: number
 }
 
-interface ICollectionResponse {
+interface ICollectionResponse<TTitle = string, TDescription = string | null> {
   author: ICollectionAuthor | null
   isSiteCollection: boolean
   type: TCollectionType
-  title: ICollectionLanguageText
-  description: ICollectionLanguageText
+  title: TTitle
+  description: TDescription
   posterUrl: string | null
-  blocks: (ICollectionGroupBlock | ICollectionTextBlock)[]
+  blocks: (ICollectionGroupBlock<TDescription> | ICollectionTextBlock<TTitle>)[]
   createdAt: string
   updatedAt: string
   summary: ICollectionSummary
@@ -56,4 +52,9 @@ interface ICollectionResponse {
   viewer?: ICollectionViewer
 }
 
-export type { ICollectionResponse }
+type TCollectionEditorResponse = ICollectionResponse<
+  ILanguageText,
+  ILanguageText
+>
+
+export type { ICollectionResponse, TCollectionEditorResponse }

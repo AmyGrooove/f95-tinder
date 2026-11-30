@@ -129,7 +129,7 @@
 
 <h3>Страница коллекции</h3>
 <div class="endpoint-list" aria-label="Страница коллекции">
-<a class="endpoint-row" href="#/api/requestFlows/collections?id=get"><span class="endpoint-method endpoint-method--get">GET</span><span class="endpoint-main"><code>/collections/:collectionId</code><span>Открыть подборку со статистикой и личными данными при действующей сессии</span></span><span class="endpoint-access">Опциональный Access</span><span class="endpoint-arrow" aria-hidden="true">↗</span></a>
+<a class="endpoint-row" href="#/api/requestFlows/collections?id=get"><span class="endpoint-method endpoint-method--get">GET</span><span class="endpoint-main"><code>/collections/:collectionId</code><span>Открыть подборку с локализованным текстом или получить оба перевода в режиме редактора</span></span><span class="endpoint-access">Опциональный Access, редактор — автор</span><span class="endpoint-arrow" aria-hidden="true">↗</span></a>
 <a class="endpoint-row" href="#/api/requestFlows/collections?id=remove"><span class="endpoint-method endpoint-method--delete">DELETE</span><span class="endpoint-main"><code>/collections/:collectionId</code><span>Скрыть подборку и исключить её оценки из общей статистики</span></span><span class="endpoint-access">Автор</span><span class="endpoint-arrow" aria-hidden="true">↗</span></a>
 </div>
 
